@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aavaran — Checkpoint 2</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 680px; margin: 2rem auto; padding: 0 1rem; background: #0f1115; color: #f3f4f6; }
+    .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+    .exit { background: #dc2626; color: #fff; padding: 0.5rem 0.9rem; border-radius: 6px; text-decoration: none; font-weight: 600; }
+    .card { background: #181b22; border: 1px solid #2b303c; border-radius: 10px; padding: 1rem; margin-top: 1rem; }
+    button { background: #f97316; color: #0f1115; border: 0; padding: 0.55rem 1rem; border-radius: 6px; font-weight: 700; cursor: pointer; margin-right: 0.5rem; }
+    pre { white-space: pre-wrap; word-break: break-word; background: #0f1115; padding: 0.75rem; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <h2>Aavaran — Voice Evidence Log</h2>
+    <a class="exit" href="https://www.google.com">Quick Exit</a>
+  </div>
+
+  <div class="card">
+    <input id="fileInput" type="file" accept="audio/*" />
+    <button id="uploadBtn" type="button">Transcribe File</button>
+    <button id="recBtn" type="button">Record Mic</button>
+    <span id="status"></span>
+  </div>
+
+  <div id="output"></div>
+
+  <script>
+    const API = "http://localhost:8000/api/ingest-audio";
+    const output = document.getElementById("output");
+    const statusEl = document.getElementById("status");
+
+    async function sendAudio(blob, filename) {
+      statusEl.textContent = " Transcribing...";
+      const fd = new FormData();
+      fd.append("file", blob, filename);
+      const res = await fetch(API, { method: "POST", body: fd });
+      const data = await res.json();
+      statusEl.textContent = " Done";
+      output.insertAdjacentHTML("afterbegin", `
+        <div class="card">
+          <div><strong>Language:</strong> ${data.language_code || "auto"} | <strong>Time:</strong> ${data.created_at}</div>
+          <div><strong>SHA-256:</strong> <code>${data.sha256}</code></div>
+          <pre>${data.transcript || JSON.stringify(data, null, 2)}</pre>
+        </div>
+      `);
+    }
+
+    document.getElementById("uploadBtn").onclick = async () => {
+      const f = document.getElementById("fileInput").files[0];
+      if (!f) return alert("Pick an audio file first.");
+      await sendAudio(f, f.name);
+    };
+
+    let recorder, chunks = [];
+    document.getElementById("recBtn").onclick = async () => {
+      const btn = document.getElementById("recBtn");
+      if (!recorder || recorder.state === "inactive") {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        chunks = [];
+        recorder = new MediaRecorder(stream);
+        recorder.ondataavailable = e => chunks.push(e.data);
+        recorder.onstop = async () => {
+          stream.getTracks().forEach(t => t.stop());
+          await sendAudio(new Blob(chunks, { type: "audio/webm" }), "mic_clip.webm");
+        };
+        recorder.start();
+        btn.textContent = "Stop & Transcribe";
+      } else {
+        recorder.stop();
+        btn.textContent = "Record Mic";
+      }
+    };
+  </script>
+</body>
+</html>
