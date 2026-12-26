@@ -1,7 +1,11 @@
 import hashlib
 import os
 from datetime import datetime, timezone
+import mimetypes
 
+ALLOWED_MIME_FIXES = {
+    "audio/mp4a-latm": "audio/x-m4a",
+}
 from fastapi import FastAPI, File, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from sarvamai import SarvamAI
@@ -26,14 +30,20 @@ async def ingest_audio(file: UploadFile = File(...)):
     raw = await file.read()
     sha256 = hashlib.sha256(raw).hexdigest()
 
+    filename = file.filename or "clip.wav"
+    content_type = (file.content_type or "").lower()
+    content_type = ALLOWED_MIME_FIXES.get(content_type, content_type)
+    if not content_type:
+        content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+
     res = client.speech_to_text.transcribe(
-        file=(file.filename or "clip.wav", raw),
+        file=(filename, raw, content_type),
         model="saaras:v4",
         mode="transcribe",
     )
 
     return {
-        "filename": file.filename or "clip.wav",
+        "filename": filename,
         "sha256": sha256,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "language_code": getattr(res, "language_code", None),
