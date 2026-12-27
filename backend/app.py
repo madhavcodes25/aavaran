@@ -1,13 +1,19 @@
+import asyncio
 import hashlib
-import os
-from datetime import datetime, timezone
+import io
+import json
 import mimetypes
+import os
+import re
+from datetime import datetime, timezone
+from typing import Any, List
 
 ALLOWED_MIME_FIXES = {
     "audio/mp4a-latm": "audio/x-m4a",
 }
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sarvamai import SarvamAI
 
@@ -31,6 +37,154 @@ async def health():
     return {"status": "ok"}
 
 
+STALKING_THREAT_PHRASES = (
+    "waiting outside", "outside your", "shift ends", "know where you live",
+    "follow you", "following you", "at your door", "come to your house",
+    "find you", "kill", "die", "hurt", "threat", "blackmail", "leak",
+    "ruin", "destroy", "revenge", "viral", "nudes", "acid", "burn",
+    "watch out", "regret", "jaan", "dhamki", "khatam", "barbad",
+)
+
+HARASSMENT_PHRASES = (
+    "block me", "pick up", "answer me", "why aren't you replying",
+    "slap", "beat", "force", "marry", "pay me", "money", "paise",
+    "shut up", "stupid", "bitch", "slut", "whore", "obsessed",
+    "don't ignore me", "reply to me",
+)
+
+BOUNDARY_ESCALATION_PHRASES = (
+    "stop calling", "leave me alone", "calling the police", "call the police",
+    "go to the police", "do not contact", "don't contact", "blocking you",
+    "stay away", "this call is being recorded", "harassing me",
+    "stop messaging", "no means no", "please stop",
+)
+
+
+def _rule_classify_line(line: str) -> tuple[str, bool, str]:
+    lower = line.lower()
+    for phrase in STALKING_THREAT_PHRASES:
+        if re.search(rf"\b{re.escape(phrase)}\b", lower):
+            return "STALKING / THREAT", True, f"rule:{phrase}"
+    for phrase in HARASSMENT_PHRASES:
+        if re.search(rf"\b{re.escape(phrase)}\b", lower):
+            return "HARASSMENT", True, f"rule:{phrase}"
+    for phrase in BOUNDARY_ESCALATION_PHRASES:
+        if re.search(rf"\b{re.escape(phrase)}\b", lower):
+            return "BOUNDARY / ESCALATION", True, f"rule:{phrase}"
+    return "NEUTRAL", False, "neutral"
+
+
+def _heuristic_speaker_turns(segments: list[dict[str, Any]]) -> None:
+    current_speaker = "Speaker A"
+    for i, seg in enumerate(segments):
+        lower = seg["text"].lower()
+        is_boundary = seg["label"] == "BOUNDARY / ESCALATION"
+        is_aggressive = seg["label"] in ("STALKING / THREAT", "HARASSMENT")
+
+        if i > 0:
+            prev_text = segments[i - 1]["text"].strip()
+            prev_label = segments[i - 1]["label"]
+            if prev_text.endswith("?"):
+                current_speaker = "Speaker B" if current_speaker == "Speaker A" else "Speaker A"
+            elif is_boundary and prev_label != "BOUNDARY / ESCALATION":
+                current_speaker = "Victim"
+            elif is_aggressive and prev_label == "BOUNDARY / ESCALATION":
+                current_speaker = "Caller"
+        elif is_boundary:
+            current_speaker = "Victim"
+
+        seg["speaker"] = current_speaker
+
+
+def _suggest_incident_tag(segments: list[dict[str, Any]], is_audio: bool, fallback: str = "Harassment") -> str:
+    labels = {s["label"] for s in segments}
+    if "STALKING / THREAT" in labels:
+        return "Coercive Call" if is_audio else "Threatening Note"
+    if "HARASSMENT" in labels:
+        return "Coercive Call" if is_audio else "Harassment"
+    if "BOUNDARY / ESCALATION" in labels:
+        return "Harassment"
+    return fallback
+
+
+def split_and_classify_lines(text: str, is_audio: bool = False, fallback_tag: str = "Harassment") -> dict[str, Any]:
+    raw_lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    lines: list[str] = []
+    for ln in raw_lines:
+        parts = [p.strip() for p in re.split(r"(?<=[.!?।])\s+", ln) if p.strip()]
+        lines.extend(parts if parts else [ln])
+
+    if not lines:
+        return {
+            "segments": [],
+            "flagged_proof": [],
+            "safe_text": [],
+            "suggested_incident_tag": fallback_tag,
+        }
+
+    segments: list[dict[str, Any]] = []
+    for ln in lines:
+        label, is_proof, reason = _rule_classify_line(ln)
+        segments.append({
+            "text": ln,
+            "label": label,
+            "is_proof": is_proof,
+            "reason": reason,
+            "speaker": "Speaker A" if is_audio else None,
+        })
+
+    if is_audio:
+        _heuristic_speaker_turns(segments)
+
+    # Stage 2: Optional Sarvam 105B structured classification & turn-splitting
+    try:
+        speaker_instr = (
+            " Also assign each line a 'speaker' (e.g. 'Speaker A', 'Speaker B', 'Victim', 'Caller')."
+            if is_audio else ""
+        )
+        prompt = (
+            "Classify each numbered line with 'label' in "
+            "['STALKING / THREAT', 'HARASSMENT', 'BOUNDARY / ESCALATION', 'NEUTRAL']."
+            + speaker_instr
+            + " Return JSON object {\"items\": [{\"index\": 0, \"label\": \"...\", \"speaker\": \"...\"}]}.\n\n"
+            + "\n".join(f"{i}: {seg['text']}" for i, seg in enumerate(segments))
+        )
+        chat_res = client.chat.completions(
+            model="sarvam-105b",
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.0,
+            max_tokens=512,
+            response_format={"type": "json_object"},
+        )
+        content = chat_res.choices[0].message.content or "{}"
+        parsed = json.loads(content)
+        valid_labels = {"STALKING / THREAT", "HARASSMENT", "BOUNDARY / ESCALATION", "NEUTRAL"}
+        for item in parsed.get("items", []):
+            idx = item.get("index")
+            lbl = item.get("label")
+            if isinstance(idx, int) and 0 <= idx < len(segments) and lbl in valid_labels:
+                if segments[idx]["label"] == "NEUTRAL" or lbl != "NEUTRAL":
+                    segments[idx]["label"] = lbl
+                    segments[idx]["is_proof"] = lbl != "NEUTRAL"
+                    if lbl != "NEUTRAL" and segments[idx]["reason"] == "neutral":
+                        segments[idx]["reason"] = "sarvam-105b"
+                if is_audio and isinstance(item.get("speaker"), str) and item["speaker"].strip():
+                    segments[idx]["speaker"] = item["speaker"].strip()
+    except Exception:
+        pass
+
+    flagged_proof = [s["text"] for s in segments if s["is_proof"]]
+    safe_text = [s["text"] for s in segments if not s["is_proof"]]
+    suggested_tag = _suggest_incident_tag(segments, is_audio=is_audio, fallback=fallback_tag)
+
+    return {
+        "segments": segments,
+        "flagged_proof": flagged_proof,
+        "safe_text": safe_text,
+        "suggested_incident_tag": suggested_tag,
+    }
+
+
 @app.post("/api/ingest-audio")
 async def ingest_audio(file: UploadFile = File(...)):
     raw = await file.read()
@@ -47,13 +201,16 @@ async def ingest_audio(file: UploadFile = File(...)):
         model="saaras:v4",
         mode="transcribe",
     )
+    transcript = getattr(res, "transcript", "")
+    classified = split_and_classify_lines(transcript, is_audio=True, fallback_tag="Coercive Call")
 
     return {
         "filename": filename,
         "sha256": sha256,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "language_code": getattr(res, "language_code", None),
-        "transcript": getattr(res, "transcript", ""),
+        "transcript": transcript,
+        **classified,
     }
 
 
@@ -75,6 +232,11 @@ class BriefingAudioRequest(BaseModel):
     incident_tag: str = ""
 
 
+class ReportRequest(BaseModel):
+    entries: List[dict[str, Any]]
+    target_language_code: str = "en-IN"
+
+
 @app.post("/api/ingest-text")
 async def ingest_text(req: TextIngestRequest):
     cleaned = req.text.strip()
@@ -82,6 +244,7 @@ async def ingest_text(req: TextIngestRequest):
         raise HTTPException(status_code=400, detail="Text content cannot be empty.")
 
     sha256 = hashlib.sha256(cleaned.encode("utf-8")).hexdigest()
+    classified = split_and_classify_lines(cleaned)
     return {
         "filename": req.filename or "pasted_message.txt",
         "sha256": sha256,
@@ -90,6 +253,99 @@ async def ingest_text(req: TextIngestRequest):
         "transcript": cleaned,
         "incident_tag": req.incident_tag,
         "source_type": "text",
+        **classified,
+    }
+
+
+def _extract_doc_ai_text(results: Any) -> str:
+    docs = getattr(results, "documents", None) or []
+    parts: list[str] = []
+    for doc in docs:
+        for attr in ("markdown", "content", "text"):
+            val = getattr(doc, attr, None)
+            if isinstance(val, str) and val.strip():
+                parts.append(val.strip())
+                break
+        else:
+            pages = getattr(doc, "pages", None) or []
+            for p in pages:
+                for attr in ("markdown", "content", "text"):
+                    val = getattr(p, attr, None)
+                    if isinstance(val, str) and val.strip():
+                        parts.append(val.strip())
+                        break
+    return "\n".join(parts).strip()
+
+
+def _validate_image_magic(raw: bytes, filename: str, content_type: str) -> str:
+    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if raw.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+        return "image/webp"
+    if content_type in ("image/png", "image/jpeg", "image/jpg", "image/webp"):
+        return "image/jpeg" if content_type == "image/jpg" else content_type
+    guessed = mimetypes.guess_type(filename)[0] or ""
+    if guessed in ("image/png", "image/jpeg", "image/webp"):
+        return guessed
+    raise HTTPException(
+        status_code=400,
+        detail="Unsupported or invalid image file. Please upload a .png, .jpg, .jpeg, or .webp screenshot.",
+    )
+
+
+@app.post("/api/ingest-image")
+async def ingest_image(
+    file: UploadFile = File(...),
+    incident_tag: str = Form("Harassment"),
+):
+    raw = await file.read()
+    if not raw:
+        raise HTTPException(status_code=400, detail="Uploaded image is empty.")
+
+    sha256 = hashlib.sha256(raw).hexdigest()
+    filename = file.filename or "screenshot.png"
+    content_type = _validate_image_magic(raw, filename, (file.content_type or "").lower())
+
+    try:
+        job = client.doc_ai.parse(
+            file=[(filename, io.BytesIO(raw), content_type)],
+            output_format="md",
+        )
+        job_id = job.job_id
+        for _ in range(20):
+            status_res = client.doc_ai.get_status(job_id)
+            state = (getattr(status_res, "status", "") or "").lower()
+            if state in ("completed", "succeeded", "done"):
+                break
+            if state in ("failed", "error"):
+                err_msg = getattr(status_res, "error", None) or "Document AI job failed."
+                raise RuntimeError(str(err_msg))
+            await asyncio.sleep(0.75)
+        else:
+            raise RuntimeError("Screenshot OCR timed out.")
+
+        results = client.doc_ai.get_results(job_id, format="md")
+        extracted_text = _extract_doc_ai_text(results)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        return JSONResponse(
+            status_code=502,
+            content={"detail": f"Screenshot OCR failed ({type(exc).__name__}): {exc}"},
+        )
+
+    classified = split_and_classify_lines(extracted_text, is_audio=False, fallback_tag=incident_tag)
+    return {
+        "filename": filename,
+        "sha256": sha256,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "language_code": "auto",
+        "transcript": extracted_text,
+        "incident_tag": classified.get("suggested_incident_tag", incident_tag),
+        "source_type": "image",
+        **classified,
     }
 
 
@@ -144,4 +400,110 @@ async def briefing_audio(req: BriefingAudioRequest):
         "audio_base64": audios[0],
         "mime_type": "audio/mpeg",
         "language_code": req.language_code or "en-IN",
+    }
+
+
+@app.post("/api/report")
+async def generate_report(req: ReportRequest):
+    if not req.entries:
+        raise HTTPException(status_code=400, detail="No evidence entries to export.")
+
+    generated_at = datetime.now(timezone.utc).isoformat()
+    lines = [
+        "# Aavaran Incident Evidence Dossier",
+        f"Generated At: {generated_at}",
+        "Disclaimer: Drafting and organization aid only, not legal or law-enforcement advice.",
+        f"Total Entries: {len(req.entries)}",
+        "",
+    ]
+
+    for idx, entry in enumerate(req.entries, start=1):
+        tag = entry.get("incident_tag", "Harassment")
+        src_type = entry.get("source_type", "audio")
+        filename = entry.get("filename", "unknown")
+        created_at = entry.get("created_at", "")
+        sha256 = entry.get("sha256", "")
+        transcript = entry.get("transcript", "")
+        translated = entry.get("translated_text")
+
+        segments = entry.get("segments") or []
+        flagged = [
+            f"[{s.get('label', 'PROOF')}]"
+            + (f" ({s['speaker']})" if s.get("speaker") else "")
+            + f" {s.get('text', '')}"
+            for s in segments if s.get("is_proof") and s.get("text")
+        ]
+        safe = [
+            (f"({s['speaker']}) " if s.get("speaker") else "") + s.get("text", "")
+            for s in segments if not s.get("is_proof") and s.get("text")
+        ]
+
+        lines.extend([
+            f"## Entry {idx}: {tag} ({src_type})",
+            f"- File: {filename}",
+            f"- Auto-Detected Case Type: {entry.get('suggested_incident_tag', tag)}",
+            f"- Logged At: {created_at}",
+            f"- SHA-256: `{sha256}`",
+            "",
+            "### Flagged Proof Lines",
+        ])
+        if flagged:
+            lines.extend(f"- {item}" for item in flagged)
+        else:
+            lines.append("- None marked")
+
+        lines.extend(["", "### Safe / Neutral Context"])
+        if safe:
+            lines.extend(f"- {item}" for item in safe)
+        else:
+            lines.append("- None")
+
+        lines.extend(["", "### Full Content", transcript or "(Empty)"])
+        if translated:
+            lines.extend(["", f"### Translation ({entry.get('translated_language', req.target_language_code)})", translated])
+        lines.append("")
+
+    report_md = "\n".join(lines)
+
+    target_lang = req.target_language_code or "en-IN"
+    translation_fallback = False
+    warning = None
+
+    if target_lang != "en-IN":
+        # Translate in <=1800-char chunks so full dossier (headers, hashes, speaker turns) is preserved
+        chunks: list[str] = []
+        buf: list[str] = []
+        buf_len = 0
+        for ln in lines:
+            if buf_len + len(ln) + 1 > 1800 and buf:
+                chunks.append("\n".join(buf))
+                buf = [ln]
+                buf_len = len(ln)
+            else:
+                buf.append(ln)
+                buf_len += len(ln) + 1
+        if buf:
+            chunks.append("\n".join(buf))
+
+        translated_chunks: list[str] = []
+        try:
+            for chunk in chunks:
+                res = client.text.translate(
+                    input=chunk,
+                    source_language_code="en-IN",
+                    target_language_code=target_lang,
+                    model="mayura:v1",
+                )
+                translated_chunks.append(getattr(res, "translated_text", "") or chunk)
+            report_md = "\n".join(translated_chunks)
+        except Exception as exc:
+            translation_fallback = True
+            warning = f"Could not translate full dossier to {target_lang} ({exc}); exported in English."
+
+    return {
+        "report_markdown": report_md,
+        "language_code": "en-IN" if translation_fallback else target_lang,
+        "generated_at": generated_at,
+        "translation_fallback": translation_fallback,
+        "warning": warning,
     }
