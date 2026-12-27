@@ -20,7 +20,6 @@
       --accent-hover: #fb923c;
       --danger: #dc2626;
       --danger-hover: #ef4444;
-      --success: #10b981;
       --info-bg: rgba(59, 130, 246, 0.12);
       --info-border: rgba(59, 130, 246, 0.35);
       --error-bg: rgba(220, 38, 38, 0.14);
@@ -40,7 +39,7 @@
 
     .container {
       width: 100%;
-      max-width: 760px;
+      max-width: 780px;
       margin: 0 auto;
       padding: 1.25rem 1rem 3rem;
     }
@@ -172,8 +171,41 @@
       min-width: 0;
     }
 
+    .tabs {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 0.9rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.75rem;
+    }
+
+    .tab-btn {
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.45rem 0.85rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--surface-elevated);
+      color: var(--text);
+      border-color: var(--accent);
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
     .intake-hint {
-      margin: 0 0 0.9rem;
+      margin: 0 0 0.85rem;
       font-size: 0.84rem;
       color: var(--text-muted);
     }
@@ -198,19 +230,26 @@
       margin-right: 0.25rem;
     }
 
-    select, input[type="file"] {
+    select, input[type="file"], textarea {
       background: var(--bg);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 0.45rem 0.65rem;
+      padding: 0.5rem 0.65rem;
       font-size: 0.875rem;
       max-width: 100%;
+      font-family: inherit;
     }
 
     input[type="file"] {
       flex: 1 1 220px;
       min-width: 0;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 105px;
+      resize: vertical;
     }
 
     /* Banners */
@@ -272,7 +311,7 @@
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 0.6rem;
+      gap: 0.75rem;
       margin: 1.25rem 0 0.75rem;
     }
 
@@ -288,6 +327,13 @@
       color: var(--text-muted);
       margin-left: 0.4rem;
       font-weight: 400;
+    }
+
+    .session-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
     }
 
     /* Empty State */
@@ -333,6 +379,12 @@
       align-items: center;
       gap: 0.45rem;
       min-width: 0;
+    }
+
+    .card-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
     }
 
     .tag-pill {
@@ -394,6 +446,40 @@
       overflow-wrap: anywhere;
     }
 
+    .translation-box {
+      margin-top: 0.65rem;
+      background: rgba(59, 130, 246, 0.08);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      border-radius: 8px;
+      padding: 0.75rem;
+      font-size: 0.9rem;
+      color: #e0f2fe;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+
+    .translation-label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #93c5fd;
+      margin-bottom: 0.3rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .audio-recap-wrap {
+      margin-top: 0.7rem;
+      padding-top: 0.65rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .audio-recap-wrap audio {
+      width: 100%;
+      height: 36px;
+    }
+
     .transcript-empty {
       color: var(--text-muted);
       font-style: italic;
@@ -417,7 +503,7 @@
     <header class="topbar">
       <div class="brand">
         <h1 class="brand-title">Aavaran</h1>
-        <span class="brand-sub">Privacy-first voice evidence triage</span>
+        <span class="brand-sub">Privacy-first voice &amp; message evidence triage</span>
       </div>
       <div class="safety-actions">
         <button id="wipeBtn" class="btn btn-wipe" type="button" title="Clear all logged cards and in-memory session data">Clear Session</button>
@@ -429,10 +515,11 @@
       Disclaimer: Aavaran is an evidence-organization and drafting aid, not legal or police advice.
     </p>
 
-    <section class="card" aria-label="Audio intake">
-      <p class="intake-hint">
-        Accepted formats: <strong>.wav</strong>, <strong>.webm</strong>, <strong>.mp3</strong>, <strong>.m4a</strong>. Each clip logs a SHA-256 hash, UTC timestamp, detected language, and transcript in memory.
-      </p>
+    <section class="card" aria-label="Evidence intake">
+      <div class="tabs" role="tablist">
+        <button id="tabAudioBtn" class="tab-btn active" type="button" role="tab" aria-selected="true">Audio / Voice Note</button>
+        <button id="tabTextBtn" class="tab-btn" type="button" role="tab" aria-selected="false">Text / DM</button>
+      </div>
 
       <div class="intake-grid">
         <div class="control-row">
@@ -445,10 +532,28 @@
           </select>
         </div>
 
-        <div class="control-row">
-          <input id="fileInput" type="file" accept=".wav,.webm,.mp3,.m4a,audio/*" aria-label="Choose audio file" />
-          <button id="uploadBtn" class="btn btn-primary" type="button">Transcribe File</button>
-          <button id="recBtn" class="btn btn-secondary" type="button">Record Mic</button>
+        <div id="audioPanel" class="tab-panel active" role="tabpanel">
+          <p class="intake-hint">
+            Accepted formats: <strong>.wav</strong>, <strong>.webm</strong>, <strong>.mp3</strong>, <strong>.m4a</strong>. Logs SHA-256 hash, UTC timestamp, detected language, and transcript.
+          </p>
+          <div class="control-row">
+            <input id="fileInput" type="file" accept=".wav,.webm,.mp3,.m4a,audio/*" aria-label="Choose audio file" />
+            <button id="uploadBtn" class="btn btn-primary" type="button">Transcribe File</button>
+            <button id="recBtn" class="btn btn-secondary" type="button">Record Mic</button>
+          </div>
+        </div>
+
+        <div id="textPanel" class="tab-panel" role="tabpanel">
+          <p class="intake-hint">
+            Paste chat logs/DMs or upload a <strong>.txt</strong> file. Logs SHA-256 hash, UTC timestamp, and incident tag in memory.
+          </p>
+          <div class="intake-grid">
+            <textarea id="textInput" placeholder="Paste threatening message, DM, or chat log here..."></textarea>
+            <div class="control-row">
+              <input id="txtFileInput" type="file" accept=".txt,text/plain" aria-label="Upload .txt file" />
+              <button id="ingestTextBtn" class="btn btn-primary" type="button">Log Text Evidence</button>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -456,7 +561,7 @@
     <div id="loadingBanner" class="banner banner-loading" role="status" aria-live="polite">
       <div style="display:flex;align-items:center;gap:0.6rem;">
         <span class="spinner" aria-hidden="true"></span>
-        <span id="loadingText">Transcribing and hashing audio...</span>
+        <span id="loadingText">Processing evidence...</span>
       </div>
     </div>
 
@@ -469,7 +574,18 @@
       <h2 class="session-title">
         Evidence Log <span id="entryCount" class="session-count">(0 entries)</span>
       </h2>
-      <button id="exportBtn" class="btn btn-secondary btn-sm" type="button" disabled>Export JSON</button>
+      <div class="session-controls">
+        <label class="field-label" for="targetLangSelect">Target Language</label>
+        <select id="targetLangSelect" aria-label="Target language for translation and spoken recap">
+          <option value="en-IN">English (en-IN)</option>
+          <option value="hi-IN">Hindi (hi-IN)</option>
+          <option value="ta-IN">Tamil (ta-IN)</option>
+          <option value="mr-IN">Marathi (mr-IN)</option>
+          <option value="bn-IN">Bengali (bn-IN)</option>
+          <option value="gu-IN">Gujarati (gu-IN)</option>
+        </select>
+        <button id="exportBtn" class="btn btn-secondary btn-sm" type="button" disabled>Export JSON</button>
+      </div>
     </div>
 
     <div id="output"></div>
@@ -477,13 +593,26 @@
 
   <script>
     const API_BASE = "http://localhost:8000";
-    const INGEST_URL = `${API_BASE}/api/ingest-audio`;
+    const INGEST_AUDIO_URL = `${API_BASE}/api/ingest-audio`;
+    const INGEST_TEXT_URL = `${API_BASE}/api/ingest-text`;
+    const TRANSLATE_URL = `${API_BASE}/api/translate`;
+    const BRIEFING_AUDIO_URL = `${API_BASE}/api/briefing-audio`;
     const HEALTH_URL = `${API_BASE}/api/health`;
 
+    const tabAudioBtn = document.getElementById("tabAudioBtn");
+    const tabTextBtn = document.getElementById("tabTextBtn");
+    const audioPanel = document.getElementById("audioPanel");
+    const textPanel = document.getElementById("textPanel");
+
     const fileInput = document.getElementById("fileInput");
+    const textInput = document.getElementById("textInput");
+    const txtFileInput = document.getElementById("txtFileInput");
     const tagSelect = document.getElementById("tagSelect");
+    const targetLangSelect = document.getElementById("targetLangSelect");
+
     const uploadBtn = document.getElementById("uploadBtn");
     const recBtn = document.getElementById("recBtn");
+    const ingestTextBtn = document.getElementById("ingestTextBtn");
     const wipeBtn = document.getElementById("wipeBtn");
     const exportBtn = document.getElementById("exportBtn");
     const outputEl = document.getElementById("output");
@@ -498,6 +627,19 @@
     let isBusy = false;
     let recorder = null;
     let chunks = [];
+
+    function switchTab(mode) {
+      const isAudio = mode === "audio";
+      tabAudioBtn.classList.toggle("active", isAudio);
+      tabTextBtn.classList.toggle("active", !isAudio);
+      tabAudioBtn.setAttribute("aria-selected", String(isAudio));
+      tabTextBtn.setAttribute("aria-selected", String(!isAudio));
+      audioPanel.classList.toggle("active", isAudio);
+      textPanel.classList.toggle("active", !isAudio);
+    }
+
+    tabAudioBtn.addEventListener("click", () => switchTab("audio"));
+    tabTextBtn.addEventListener("click", () => switchTab("text"));
 
     function showLoading(message) {
       loadingText.textContent = message;
@@ -518,10 +660,12 @@
       errorText.textContent = "";
     }
 
-    function setBusy(busy, loadingMsg = "Transcribing and hashing audio...") {
+    function setBusy(busy, loadingMsg = "Processing...") {
       isBusy = busy;
       uploadBtn.disabled = busy;
       fileInput.disabled = busy;
+      ingestTextBtn.disabled = busy;
+      txtFileInput.disabled = busy;
       if (busy) {
         showLoading(loadingMsg);
       } else {
@@ -548,17 +692,34 @@
       }
     }
 
+    async function extractErrorDetail(res) {
+      let detail = `Server returned status ${res.status}.`;
+      try {
+        const errData = await res.json();
+        if (errData && typeof errData.detail === "string") {
+          detail = errData.detail;
+        }
+      } catch {
+        // Keep generic message
+      }
+      return detail;
+    }
+
     function buildSummaryText(entry) {
-      return [
-        `Aavaran Evidence Summary`,
+      const lines = [
+        "Aavaran Evidence Summary",
         `Tag: ${entry.incident_tag}`,
-        `File: ${entry.filename}`,
+        `Source: ${entry.source_type === "text" ? "Text / DM" : "Audio"} (${entry.filename})`,
         `Logged At: ${formatTimestamp(entry.created_at)}`,
         `Language: ${entry.language_code || "auto"}`,
         `SHA-256: ${entry.sha256}`,
-        `Transcript:`,
-        entry.transcript ? entry.transcript : "(No speech detected)"
-      ].join("\n");
+        "Content:",
+        entry.transcript ? entry.transcript : "(No content)"
+      ];
+      if (entry.translated_text) {
+        lines.push(`Translation (${entry.translated_language}):`, entry.translated_text);
+      }
+      return lines.join("\n");
     }
 
     function renderEntries() {
@@ -570,7 +731,7 @@
         outputEl.innerHTML = `
           <div class="empty-state">
             <strong>No evidence logged yet</strong>
-            Upload an audio file or record a voice note above. Entries stay in memory for this session only.
+            Upload or record an audio clip, or paste a text/DM log above. Entries stay in memory for this session only.
           </div>
         `;
         return;
@@ -582,27 +743,55 @@
           ? escapeHtml(entry.transcript)
           : `<span class="transcript-empty">No speech detected in this clip.</span>`;
 
+        const translationHtml = entry.translated_text
+          ? `
+            <div class="translation-box">
+              <span class="translation-label">Translated (${escapeHtml(entry.translated_language)})</span>
+              ${escapeHtml(entry.translated_text)}
+            </div>
+          `
+          : "";
+
+        const audioHtml = entry.briefing_audio_src
+          ? `
+            <div class="audio-recap-wrap">
+              <span class="translation-label">Spoken Recap (${escapeHtml(entry.briefing_language)})</span>
+              <audio controls src="${entry.briefing_audio_src}"></audio>
+            </div>
+          `
+          : "";
+
         return `
           <article class="evidence-card" data-index="${idx}">
             <div class="evidence-header">
               <div class="evidence-badges">
                 <span class="tag-pill">${escapeHtml(entry.incident_tag)}</span>
-                <span class="lang-pill">Lang: ${escapeHtml(entry.language_code || "auto")}</span>
+                <span class="lang-pill">${entry.source_type === "text" ? "Text / DM" : `Lang: ${escapeHtml(entry.language_code || "auto")}`}</span>
               </div>
-              <button class="btn btn-secondary btn-sm copy-btn" type="button" data-index="${idx}">
-                Copy Summary
-              </button>
+              <div class="card-actions">
+                <button class="btn btn-secondary btn-sm translate-btn" type="button" data-index="${idx}" ${!hasTranscript ? "disabled" : ""}>
+                  Translate
+                </button>
+                <button class="btn btn-secondary btn-sm recap-btn" type="button" data-index="${idx}" ${!hasTranscript ? "disabled" : ""}>
+                  Spoken Recap
+                </button>
+                <button class="btn btn-secondary btn-sm copy-btn" type="button" data-index="${idx}">
+                  Copy Summary
+                </button>
+              </div>
             </div>
             <div class="evidence-meta">
               <div><strong>File:</strong> ${escapeHtml(entry.filename)} &middot; <strong>Time:</strong> ${escapeHtml(formatTimestamp(entry.created_at))}</div>
               <div><strong>SHA-256:</strong> <span class="sha-pill">${escapeHtml(entry.sha256)}</span></div>
             </div>
             <pre class="transcript-box">${transcriptHtml}</pre>
+            ${translationHtml}
+            ${audioHtml}
           </article>
         `;
       }).join("");
 
-      outputEl.querySelectorAll(".copy-btn").forEach(btn => {
+      outputEl.querySelectorAll(".copy-btn").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const idx = Number(btn.getAttribute("data-index"));
           const entry = sessionEntries[idx];
@@ -617,6 +806,98 @@
           }
         });
       });
+
+      outputEl.querySelectorAll(".translate-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const idx = Number(btn.getAttribute("data-index"));
+          await handleTranslate(idx, btn);
+        });
+      });
+
+      outputEl.querySelectorAll(".recap-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const idx = Number(btn.getAttribute("data-index"));
+          await handleSpokenRecap(idx, btn);
+        });
+      });
+    }
+
+    async function handleTranslate(idx, btn) {
+      const entry = sessionEntries[idx];
+      if (!entry || !entry.transcript) return;
+
+      hideError();
+      const targetLang = targetLangSelect.value;
+      const originalLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Translating...";
+
+      try {
+        const res = await fetch(TRANSLATE_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text: entry.transcript,
+            source_language_code: entry.language_code || "auto",
+            target_language_code: targetLang
+          })
+        });
+        if (!res.ok) {
+          throw new Error(await extractErrorDetail(res));
+        }
+        const data = await res.json();
+        entry.translated_text = data.translated_text || "";
+        entry.translated_language = targetLang;
+        renderEntries();
+      } catch (err) {
+        const msg = err && err.message ? err.message : "Translation failed.";
+        showError(`Translation failed: ${msg}`);
+        btn.disabled = false;
+        btn.textContent = originalLabel;
+      }
+    }
+
+    async function handleSpokenRecap(idx, btn) {
+      const entry = sessionEntries[idx];
+      if (!entry || !entry.transcript) return;
+
+      hideError();
+      const targetLang = targetLangSelect.value;
+      const textForSpeech =
+        entry.translated_text && entry.translated_language === targetLang
+          ? entry.translated_text
+          : entry.transcript;
+
+      const originalLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Generating...";
+
+      try {
+        const res = await fetch(BRIEFING_AUDIO_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text: textForSpeech,
+            language_code: targetLang,
+            incident_tag: entry.incident_tag
+          })
+        });
+        if (!res.ok) {
+          throw new Error(await extractErrorDetail(res));
+        }
+        const data = await res.json();
+        if (!data.audio_base64) {
+          throw new Error("No audio returned by Bulbul TTS.");
+        }
+        entry.briefing_audio_src = `data:${data.mime_type || "audio/mpeg"};base64,${data.audio_base64}`;
+        entry.briefing_language = targetLang;
+        renderEntries();
+      } catch (err) {
+        const msg = err && err.message ? err.message : "Spoken recap failed.";
+        showError(`Spoken recap failed: ${msg}`);
+        btn.disabled = false;
+        btn.textContent = originalLabel;
+      }
     }
 
     async function sendAudio(blob, filename) {
@@ -627,31 +908,25 @@
         const fd = new FormData();
         fd.append("file", blob, filename);
 
-        const res = await fetch(INGEST_URL, { method: "POST", body: fd });
+        const res = await fetch(INGEST_AUDIO_URL, { method: "POST", body: fd });
         if (!res.ok) {
-          let detail = `Server returned status ${res.status}.`;
-          try {
-            const errData = await res.json();
-            if (errData && typeof errData.detail === "string") {
-              detail = errData.detail;
-            }
-          } catch {
-            // Keep generic friendly error message
-          }
-          throw new Error(detail);
+          throw new Error(await extractErrorDetail(res));
         }
 
         const data = await res.json();
-        const entry = {
+        sessionEntries.unshift({
+          source_type: "audio",
           incident_tag: tagSelect.value,
           filename: data.filename || filename,
           sha256: data.sha256 || "",
           created_at: data.created_at || new Date().toISOString(),
           language_code: data.language_code || "auto",
-          transcript: typeof data.transcript === "string" ? data.transcript : ""
-        };
-
-        sessionEntries.unshift(entry);
+          transcript: typeof data.transcript === "string" ? data.transcript : "",
+          translated_text: null,
+          translated_language: null,
+          briefing_audio_src: null,
+          briefing_language: null
+        });
         renderEntries();
       } catch (err) {
         const msg = err && err.message ? err.message : "Failed to process audio.";
@@ -659,6 +934,51 @@
           showError("Could not reach the Aavaran backend at http://localhost:8000. Make sure the FastAPI server is running.");
         } else {
           showError(`Transcription failed: ${msg}`);
+        }
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    async function sendText(text, filename) {
+      hideError();
+      setBusy(true, `Hashing and logging "${filename}"...`);
+
+      try {
+        const res = await fetch(INGEST_TEXT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text,
+            incident_tag: tagSelect.value,
+            filename
+          })
+        });
+        if (!res.ok) {
+          throw new Error(await extractErrorDetail(res));
+        }
+
+        const data = await res.json();
+        sessionEntries.unshift({
+          source_type: "text",
+          incident_tag: data.incident_tag || tagSelect.value,
+          filename: data.filename || filename,
+          sha256: data.sha256 || "",
+          created_at: data.created_at || new Date().toISOString(),
+          language_code: data.language_code || "auto",
+          transcript: data.transcript || text,
+          translated_text: null,
+          translated_language: null,
+          briefing_audio_src: null,
+          briefing_language: null
+        });
+        renderEntries();
+      } catch (err) {
+        const msg = err && err.message ? err.message : "Failed to log text evidence.";
+        if (msg.includes("Failed to fetch")) {
+          showError("Could not reach the Aavaran backend at http://localhost:8000. Make sure the FastAPI server is running.");
+        } else {
+          showError(`Text import failed: ${msg}`);
         }
       } finally {
         setBusy(false);
@@ -673,6 +993,30 @@
       }
       await sendAudio(f, f.name);
       fileInput.value = "";
+    });
+
+    txtFileInput.addEventListener("change", async () => {
+      const f = txtFileInput.files[0];
+      if (!f) return;
+      try {
+        const content = await f.text();
+        textInput.value = content;
+      } catch {
+        showError("Could not read the selected .txt file.");
+      }
+    });
+
+    ingestTextBtn.addEventListener("click", async () => {
+      const rawText = textInput.value.trim();
+      if (!rawText) {
+        showError("Please paste a message or upload a .txt file first.");
+        return;
+      }
+      const f = txtFileInput.files[0];
+      const fname = f ? f.name : "pasted_message.txt";
+      await sendText(rawText, fname);
+      textInput.value = "";
+      txtFileInput.value = "";
     });
 
     recBtn.addEventListener("click", async () => {
@@ -720,6 +1064,8 @@
     wipeBtn.addEventListener("click", () => {
       sessionEntries = [];
       fileInput.value = "";
+      textInput.value = "";
+      txtFileInput.value = "";
       hideError();
       hideLoading();
       renderEntries();
@@ -727,10 +1073,11 @@
 
     exportBtn.addEventListener("click", () => {
       if (sessionEntries.length === 0) return;
+      const exportEntries = sessionEntries.map(({ briefing_audio_src, ...rest }) => rest);
       const payload = {
         exported_at: new Date().toISOString(),
         disclaimer: "Aavaran is an evidence-organization and drafting aid, not legal or police advice.",
-        entries: sessionEntries
+        entries: exportEntries
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
@@ -750,7 +1097,7 @@
         const res = await fetch(HEALTH_URL);
         if (!res.ok) throw new Error("Unhealthy");
       } catch {
-        showError("Backend not detected at http://localhost:8000. Start uvicorn before uploading or recording.");
+        showError("Backend not detected at http://localhost:8000. Start uvicorn before logging or translating evidence.");
       }
     }
 
