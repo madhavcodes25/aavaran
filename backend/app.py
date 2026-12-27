@@ -300,53 +300,67 @@ async def ingest_image(
     file: UploadFile = File(...),
     incident_tag: str = Form("Harassment"),
 ):
-    raw = await file.read()
-    if not raw:
-        raise HTTPException(status_code=400, detail="Uploaded image is empty.")
-
-    sha256 = hashlib.sha256(raw).hexdigest()
-    filename = file.filename or "screenshot.png"
-    content_type = _validate_image_magic(raw, filename, (file.content_type or "").lower())
-
     try:
-        job = client.doc_ai.parse(
-            file=[(filename, io.BytesIO(raw), content_type)],
-            output_format="md",
-        )
-        job_id = job.job_id
-        for _ in range(20):
-            status_res = client.doc_ai.get_status(job_id)
-            state = (getattr(status_res, "status", "") or "").lower()
-            if state in ("completed", "succeeded", "done"):
-                break
-            if state in ("failed", "error"):
-                err_msg = getattr(status_res, "error", None) or "Document AI job failed."
-                raise RuntimeError(str(err_msg))
-            await asyncio.sleep(0.75)
-        else:
-            raise RuntimeError("Screenshot OCR timed out.")
+        raw = await file.read()
+        if not raw:
+            return JSONResponse(status_code=400, content={"detail": "Uploaded image is empty."})
 
-        results = client.doc_ai.get_results(job_id, format="md")
-        extracted_text = _extract_doc_ai_text(results)
-    except HTTPException:
-        raise
+        sha256 = hashlib.sha256(raw).hexdigest()
+        filename = file.filename or "screenshot.png"
+        content_type = _validate_image_magic(raw, filename, (file.content_type or "").lower())
+
+        try:
+            job = client.doc_ai.parse(
+                file=[(filename, io.BytesIO(raw), content_type)],
+                output_format="md",
+            )
+            job_id = job.job_id
+            for _ in range(20):
+                status_res = client.doc_ai.get_status(job_id)
+                state = (getattr(status_res, "status", "") or "").lower()
+                if state in ("completed", "succeeded", "done"):
+                    break
+                if state in ("failed", "error"):
+                    err_msg = getattr(status_res, "error", None) or "Document AI job failed."
+                    raise RuntimeError(str(err_msg))
+                await asyncio.sleep(0.75)
+            else:
+                raise RuntimeError("Screenshot OCR timed out.")
+
+            results = client.doc_ai.get_results(job_id, format="md")
+            extracted_text = _extract_doc_ai_text(results)
+        except Exception as ocr_exc:
+            return JSONResponse(
+                status_code=422,
+                content={
+                    "detail": f"Screenshot OCR failed ({type(ocr_exc).__name__}): {ocr_exc}",
+                    "ocr_error": f"{type(ocr_exc).__name__}: {ocr_exc}",
+                    "manual_text_required": True,
+                    "sha256": sha256,
+                    "filename": filename,
+                    "created_at": datetime.now(timezone.utc).isoformat(),
+                },
+            )
+
+        classified = split_and_classify_lines(extracted_text, is_audio=False, fallback_tag=incident_tag)
+        return {
+            "filename": filename,
+            "sha256": sha256,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "language_code": "auto",
+            "transcript": extracted_text,
+            "incident_tag": classified.get("suggested_incident_tag", incident_tag),
+            "source_type": "image",
+            "manual_text_required": False,
+            **classified,
+        }
+    except HTTPException as http_exc:
+        return JSONResponse(status_code=http_exc.status_code, content={"detail": http_exc.detail})
     except Exception as exc:
         return JSONResponse(
             status_code=502,
-            content={"detail": f"Screenshot OCR failed ({type(exc).__name__}): {exc}"},
+            content={"detail": f"{type(exc).__name__}: {exc}"},
         )
-
-    classified = split_and_classify_lines(extracted_text, is_audio=False, fallback_tag=incident_tag)
-    return {
-        "filename": filename,
-        "sha256": sha256,
-        "created_at": datetime.now(timezone.utc).isoformat(),
-        "language_code": "auto",
-        "transcript": extracted_text,
-        "incident_tag": classified.get("suggested_incident_tag", incident_tag),
-        "source_type": "image",
-        **classified,
-    }
 
 
 @app.post("/api/translate")

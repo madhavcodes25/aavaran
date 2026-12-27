@@ -1317,6 +1317,26 @@
         fd.append("incident_tag", tagSelect.value);
 
         const res = await fetch(INGEST_IMAGE_URL, { method: "POST", body: fd });
+        if (res.status === 422) {
+          const errData = await res.json().catch(() => null);
+          if (errData && errData.manual_text_required) {
+            pushEntryFromResponse(
+              {
+                source_type: "image",
+                incident_tag: tagSelect.value,
+                filename: errData.filename || file.name,
+                sha256: errData.sha256 || "",
+                created_at: errData.created_at || new Date().toISOString(),
+                transcript: "[OCR unavailable — paste screenshot text in Text / DM tab]",
+                segments: []
+              },
+              "image",
+              file.name
+            );
+            showError(`Screenshot logged with SHA-256, but OCR failed (${errData.ocr_error || "unavailable"}). Paste text in Text / DM tab.`);
+            return;
+          }
+        }
         if (!res.ok) {
           throw new Error(await extractErrorDetail(res));
         }
