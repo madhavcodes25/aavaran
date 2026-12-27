@@ -25,6 +25,11 @@ if not API_KEY:
 client = SarvamAI(api_subscription_key=API_KEY)
 
 
+@app.get("/api/health")
+async def health():
+    return {"status": "ok"}
+
+
 @app.post("/api/ingest-audio")
 async def ingest_audio(file: UploadFile = File(...)):
     raw = await file.read()
