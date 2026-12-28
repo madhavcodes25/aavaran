@@ -563,6 +563,66 @@
         padding: 0.85rem 0.75rem 2rem;
       }
     }
+
+    .case-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 0.55rem;
+      margin-bottom: 0.65rem;
+    }
+
+    .case-field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .readiness-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem 0.85rem;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      padding-top: 0.45rem;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .readiness-item.ok {
+      color: #6ee7b7;
+    }
+
+    .action-pack-box {
+      margin-top: 1rem;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+    }
+
+    .action-pack-pre {
+      margin: 0.65rem 0 0;
+      padding: 0.85rem;
+      background: var(--bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 0.82rem;
+      font-family: inherit;
+    }
+
+    @media print {
+      body { background: #fff; color: #111; }
+      .header-bar, .workbench aside, .disclaimer-strip, .banner, .no-print { display: none !important; }
+      .shell { max-width: 100%; padding: 0; }
+      .panel, .action-pack-box, .action-pack-pre {
+        background: #fff !important;
+        color: #111 !important;
+        border-color: #ccc !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -570,10 +630,10 @@
     <div class="header-inner">
       <div class="brand">
         <h1 class="brand-title">Aavaran</h1>
-        <span class="brand-sub">Evidence-Triage Workbench</span>
+        <span class="brand-sub">Cyber-Evidence &amp; Safety Workbench</span>
       </div>
       <div class="header-controls">
-        <button id="sampleBtn" class="btn" type="button">Load Sample Case</button>
+        <button id="sampleBtn" class="btn" type="button">Load Redacted Demo Case</button>
         <select id="targetLangSelect" aria-label="Target language">
           <option value="en-IN">English (en-IN)</option>
           <option value="hi-IN">Hindi (hi-IN)</option>
@@ -582,10 +642,11 @@
           <option value="bn-IN">Bengali (bn-IN)</option>
           <option value="gu-IN">Gujarati (gu-IN)</option>
         </select>
-        <button id="exportReportBtn" class="btn" type="button" disabled>Export Report (.md)</button>
-        <button id="exportJsonBtn" class="btn" type="button" disabled>Export JSON</button>
-        <button id="wipeBtn" class="btn btn-wipe" type="button">Clear Session</button>
-        <a class="btn btn-exit" href="https://www.google.com" rel="noreferrer">Quick Exit</a>
+        <button id="actionPackBtn" class="btn btn-primary" type="button" disabled>Report / Action Pack</button>
+        <button id="exportReportBtn" class="btn" type="button" disabled>Export Safe Share Report</button>
+        <button id="exportJsonBtn" class="btn" type="button" disabled>Export Custody JSON</button>
+        <button id="wipeBtn" class="btn btn-wipe" type="button">Wipe Local Session</button>
+        <a id="quickExitLink" class="btn btn-exit" href="https://www.google.com" rel="noreferrer" title="Quick Exit (Esc)">Quick Exit</a>
       </div>
     </div>
   </header>
@@ -606,6 +667,32 @@
       <span id="errorText"></span>
       <button id="dismissErrorBtn" class="banner-close" type="button" aria-label="Dismiss">&times;</button>
     </div>
+
+    <section class="panel no-print" aria-label="Incident Case Builder" style="margin-bottom:0.85rem;">
+      <div class="panel-head">
+        <h2 class="panel-title">Incident Case Builder</h2>
+        <span id="caseSpanMeta" class="hint-text num">First Seen: — &middot; Last Seen: —</span>
+      </div>
+      <div class="panel-body">
+        <div class="case-grid">
+          <label class="case-field">
+            Case ID
+            <input id="caseIdInput" class="mono" type="text" value="CASE-2026-001" />
+          </label>
+          <label class="case-field">
+            Incident Type
+            <select id="caseTypeSelect">
+              <option value="Stalking / Workplace">Stalking / Workplace</option>
+              <option value="Blackmail / Extortion">Blackmail / Extortion</option>
+              <option value="Non-Consensual Media">Non-Consensual Media</option>
+              <option value="Coercive Calls">Coercive Calls</option>
+              <option value="Doxxing / Impersonation">Doxxing / Impersonation</option>
+            </select>
+          </label>
+        </div>
+        <div id="readinessList" class="readiness-list"></div>
+      </div>
+    </section>
 
     <div class="workbench">
       <!-- LEFT COLUMN: INTAKE + CUSTODY QUEUE -->
@@ -680,6 +767,17 @@
         <div id="inspectorBody" class="panel-body"></div>
       </section>
     </div>
+    <div id="actionPackSection" class="action-pack-box" style="display:none;">
+      <div class="panel-head" style="padding:0 0 0.6rem 0;">
+        <h2 class="panel-title">Report &amp; Action Pack Preview</h2>
+        <div class="row-wrap no-print">
+          <button id="printActionPackBtn" class="btn btn-xs" type="button">Print / Save PDF</button>
+          <button id="downloadActionPackBtn" class="btn btn-xs btn-primary" type="button">Download .md</button>
+          <button id="closeActionPackBtn" class="btn btn-xs" type="button">Close</button>
+        </div>
+      </div>
+      <pre id="actionPackPreview" class="action-pack-pre"></pre>
+    </div>
   </main>
 
   <script>
@@ -708,6 +806,7 @@
     const redactToggle = document.getElementById("redactToggle");
 
     const sampleBtn = document.getElementById("sampleBtn");
+    const actionPackBtn = document.getElementById("actionPackBtn");
     const uploadBtn = document.getElementById("uploadBtn");
     const recBtn = document.getElementById("recBtn");
     const ingestTextBtn = document.getElementById("ingestTextBtn");
@@ -715,6 +814,15 @@
     const wipeBtn = document.getElementById("wipeBtn");
     const exportJsonBtn = document.getElementById("exportJsonBtn");
     const exportReportBtn = document.getElementById("exportReportBtn");
+    const caseIdInput = document.getElementById("caseIdInput");
+    const caseTypeSelect = document.getElementById("caseTypeSelect");
+    const caseSpanMeta = document.getElementById("caseSpanMeta");
+    const readinessListEl = document.getElementById("readinessList");
+    const actionPackSection = document.getElementById("actionPackSection");
+    const actionPackPreview = document.getElementById("actionPackPreview");
+    const printActionPackBtn = document.getElementById("printActionPackBtn");
+    const downloadActionPackBtn = document.getElementById("downloadActionPackBtn");
+    const closeActionPackBtn = document.getElementById("closeActionPackBtn");
 
     const queueCountEl = document.getElementById("queueCount");
     const queueListEl = document.getElementById("queueList");
@@ -789,7 +897,8 @@
       return String(text)
         .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, "[EMAIL_REDACTED]")
         .replace(/\b[A-Za-z0-9._-]+@[A-Za-z]{2,}\b/g, "[UPI_REDACTED]")
-        .replace(/(?<!\w)(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\w)/g, "[PHONE_REDACTED]");
+        .replace(/(?<!\w)(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\w)/g, "[PHONE_REDACTED]")
+        .replace(/(?<![A-Za-z0-9._%+-])@[A-Za-z0-9_]{2,30}\b/g, "[HANDLE_REDACTED]");
     }
 
     function formatTimestamp(isoString) {
@@ -892,11 +1001,41 @@
       return lines.join("\n");
     }
 
+    function renderCaseReadiness() {
+      const timestamps = sessionEntries
+        .map((e) => e.created_at)
+        .filter(Boolean)
+        .sort();
+      const firstSeen = timestamps.length ? formatTimestamp(timestamps[0]) : "—";
+      const lastSeen = timestamps.length ? formatTimestamp(timestamps[timestamps.length - 1]) : "—";
+      caseSpanMeta.textContent = `First Seen: ${firstSeen} · Last Seen: ${lastSeen}`;
+
+      const hasItems = sessionEntries.length > 0;
+      const allHashed = hasItems && sessionEntries.every((e) => Boolean(e.sha256));
+      const hasAttribution =
+        hasItems &&
+        sessionEntries.some(
+          (e) => (e.segments || []).some((s) => Boolean(s.speaker)) || e.source_type !== "audio"
+        );
+      const safeShareReady = hasItems && redactToggle.checked;
+
+      const checks = [
+        { ok: hasItems, label: "Original files preserved" },
+        { ok: allHashed, label: "SHA-256 hashes recorded" },
+        { ok: hasAttribution, label: "Speaker/sender attributions" },
+        { ok: safeShareReady, label: "PII-redacted share copy ready" }
+      ];
+      readinessListEl.innerHTML = checks
+        .map((c) => `<span class="readiness-item ${c.ok ? "ok" : ""}">${c.ok ? "✓" : "○"} ${escapeHtml(c.label)}</span>`)
+        .join("");
+    }
+
     function renderQueue() {
       const count = sessionEntries.length;
       queueCountEl.textContent = `${count} ${count === 1 ? "item" : "items"}`;
       exportJsonBtn.disabled = count === 0;
       exportReportBtn.disabled = count === 0;
+      actionPackBtn.disabled = count === 0;
 
       if (count === 0) {
         queueListEl.innerHTML = `
@@ -1107,11 +1246,15 @@
     }
 
     function renderWorkbench() {
+      renderCaseReadiness();
       renderQueue();
       renderInspector();
     }
 
-    redactToggle.addEventListener("change", renderInspector);
+    redactToggle.addEventListener("change", () => {
+      renderCaseReadiness();
+      renderInspector();
+    });
 
     async function translateEntry(entry, targetLang) {
       const res = await fetch(TRANSLATE_URL, {
@@ -1333,6 +1476,8 @@
 
     sampleBtn.addEventListener("click", () => {
       hideError();
+      caseIdInput.value = "CASE-2026-DEMO";
+      caseTypeSelect.value = "Stalking / Workplace";
       pushOrDeduplicateEntry(
         {
           source_type: "image",
@@ -1340,13 +1485,13 @@
           suggested_incident_tag: "Threatening Note",
           filename: "sample_whatsapp_demo.png",
           sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          created_at: new Date().toISOString(),
+          created_at: new Date(Date.now() - 3600000).toISOString(),
           language_code: "en-IN",
-          transcript: "10:42 PM\n4G\nHey, I saw you leave work.\nI am waiting outside your office until your shift ends.\nStop calling me or I am calling the police.\nSend 5000 to demo.user@okaxis or I leak your number 9876543210.\n✓✓",
+          transcript: "10:42 PM\n4G\nHey @demo_handle, I saw you leave work.\nI am waiting outside your office until your shift ends.\nStop calling me or I am calling the police.\nSend 5000 to demo.user@okaxis or I leak your number 9876543210.\n✓✓",
           segments: [
             { text: "10:42 PM", label: "NOISE", is_proof: false, is_noise: true, status: "noise" },
             { text: "4G", label: "NOISE", is_proof: false, is_noise: true, status: "noise" },
-            { text: "Hey, I saw you leave work.", label: "NEUTRAL", is_proof: false, is_noise: false, status: "context", speaker: "Caller" },
+            { text: "Hey @demo_handle, I saw you leave work.", label: "NEUTRAL", is_proof: false, is_noise: false, status: "context", speaker: "Caller" },
             { text: "I am waiting outside your office until your shift ends.", label: "STALKING / THREAT", is_proof: true, is_noise: false, status: "proof", speaker: "Caller", note: "Stalking threat outside workplace" },
             { text: "Stop calling me or I am calling the police.", label: "BOUNDARY / ESCALATION", is_proof: true, is_noise: false, status: "proof", speaker: "Victim" },
             { text: "Send 5000 to demo.user@okaxis or I leak your number 9876543210.", label: "STALKING / THREAT", is_proof: true, is_noise: false, status: "proof", speaker: "Caller", note: "Extortion / doxxing threat" },
@@ -1356,18 +1501,50 @@
         "image",
         "sample_whatsapp_demo.png"
       );
+      pushOrDeduplicateEntry(
+        {
+          source_type: "audio",
+          incident_tag: "Coercive Call",
+          suggested_incident_tag: "Coercive Call",
+          filename: "sample_voicemail_demo.wav",
+          sha256: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+          created_at: new Date().toISOString(),
+          language_code: "en-IN",
+          transcript: "Why did you block me? Pick up the phone right now or I will come to your house.",
+          segments: [
+            { text: "Why did you block me?", label: "HARASSMENT", is_proof: true, is_noise: false, status: "proof", speaker: "Caller" },
+            { text: "Pick up the phone right now or I will come to your house.", label: "STALKING / THREAT", is_proof: true, is_noise: false, status: "proof", speaker: "Caller", note: "Coercive call threat" }
+          ]
+        },
+        "audio",
+        "sample_voicemail_demo.wav"
+      );
     });
 
     wipeBtn.addEventListener("click", () => {
+      if (sessionEntries.length > 0 && !confirm("Wipe all evidence items from this local browser session?")) {
+        return;
+      }
       sessionEntries = [];
       selectedId = null;
       fileInput.value = "";
       textInput.value = "";
       txtFileInput.value = "";
       imgFileInput.value = "";
+      actionPackSection.style.display = "none";
+      actionPackPreview.textContent = "";
       hideError();
       hideLoading();
       renderWorkbench();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        const tag = (document.activeElement && document.activeElement.tagName) || "";
+        if (!["INPUT", "TEXTAREA", "SELECT"].includes(tag)) {
+          window.location.href = "https://www.google.com";
+        }
+      }
     });
 
     function downloadFile(filename, content, mimeType) {
@@ -1384,64 +1561,102 @@
 
     exportJsonBtn.addEventListener("click", () => {
       if (!sessionEntries.length) return;
-      const clean = sessionEntries.map(({ briefing_audio_src, ...rest }) => {
-        if (!redactToggle.checked) return rest;
-        return {
-          ...rest,
-          transcript: redactPii(rest.transcript),
-          translated_text: rest.translated_text ? redactPii(rest.translated_text) : null,
-          segments: (rest.segments || []).map((s) => ({
-            ...s,
-            text: redactPii(s.text),
-            note: s.note ? redactPii(s.note) : ""
-          }))
-        };
-      });
+      const clean = sessionEntries.map(({ briefing_audio_src, ...rest }) => rest);
+      const timestamps = clean.map((e) => e.created_at).filter(Boolean).sort();
       const payload = {
+        export_tier: "CUSTODY_BACKUP",
+        case_id: caseIdInput.value.trim() || "CASE-001",
+        incident_type: caseTypeSelect.value,
+        first_seen: timestamps[0] || null,
+        last_seen: timestamps[timestamps.length - 1] || null,
         exported_at: new Date().toISOString(),
-        pii_redacted: redactToggle.checked,
         disclaimer: "Aavaran is an evidence-organization and drafting aid, not legal or police advice.",
         entries: clean
       };
       downloadFile(
-        `aavaran-evidence-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.json`,
+        `aavaran-custody-${payload.case_id}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.json`,
         JSON.stringify(payload, null, 2),
         "application/json"
       );
     });
 
+    let lastActionPackMd = "";
+    let lastActionPackLang = "en-IN";
+
+    async function fetchReportPack(redactFlag) {
+      const targetLang = targetLangSelect.value;
+      const cleanEntries = sessionEntries.map(({ briefing_audio_src, ...rest }) => rest);
+      const timestamps = cleanEntries.map((e) => e.created_at).filter(Boolean).sort();
+      const res = await fetch(REPORT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          entries: cleanEntries,
+          target_language_code: targetLang,
+          redact_pii: redactFlag,
+          case_id: caseIdInput.value.trim() || "CASE-001",
+          incident_type: caseTypeSelect.value,
+          first_seen: timestamps[0] || "",
+          last_seen: timestamps[timestamps.length - 1] || "",
+          include_action_pack: true
+        })
+      });
+      if (!res.ok) throw new Error(await extractErrorDetail(res));
+      return await res.json();
+    }
+
     exportReportBtn.addEventListener("click", async () => {
       if (!sessionEntries.length) return;
       hideError();
       const targetLang = targetLangSelect.value;
-      showLoading(`Generating incident report (${targetLang})...`);
+      showLoading(`Generating Safe Share Report (${targetLang})...`);
       try {
-        const cleanEntries = sessionEntries.map(({ briefing_audio_src, ...rest }) => rest);
-        const res = await fetch(REPORT_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            entries: cleanEntries,
-            target_language_code: targetLang,
-            redact_pii: redactToggle.checked
-          })
-        });
-        if (!res.ok) throw new Error(await extractErrorDetail(res));
-        const data = await res.json();
+        const data = await fetchReportPack(true);
         const outLang = data.language_code || targetLang;
         downloadFile(
-          `aavaran-report-${outLang}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.md`,
+          `aavaran-safe-share-${caseIdInput.value.trim() || "CASE"}-${outLang}.md`,
           data.report_markdown || "",
           "text/markdown;charset=utf-8"
         );
-        if (data.translation_fallback && data.warning) {
-          showError(data.warning);
-        }
+        if (data.translation_fallback && data.warning) showError(data.warning);
       } catch (err) {
-        showError(`Report export failed: ${err.message || "Unknown error"}`);
+        showError(`Safe Share Report failed: ${err.message || "Unknown error"}`);
       } finally {
         hideLoading();
       }
+    });
+
+    actionPackBtn.addEventListener("click", async () => {
+      if (!sessionEntries.length) return;
+      hideError();
+      const targetLang = targetLangSelect.value;
+      showLoading(`Building Report & Action Pack (${targetLang})...`);
+      try {
+        const data = await fetchReportPack(redactToggle.checked);
+        lastActionPackMd = data.report_markdown || "";
+        lastActionPackLang = data.language_code || targetLang;
+        actionPackPreview.textContent = lastActionPackMd;
+        actionPackSection.style.display = "block";
+        actionPackSection.scrollIntoView({ behavior: "smooth" });
+        if (data.translation_fallback && data.warning) showError(data.warning);
+      } catch (err) {
+        showError(`Action Pack generation failed: ${err.message || "Unknown error"}`);
+      } finally {
+        hideLoading();
+      }
+    });
+
+    printActionPackBtn.addEventListener("click", () => window.print());
+    downloadActionPackBtn.addEventListener("click", () => {
+      if (!lastActionPackMd) return;
+      downloadFile(
+        `aavaran-action-pack-${caseIdInput.value.trim() || "CASE"}-${lastActionPackLang}.md`,
+        lastActionPackMd,
+        "text/markdown;charset=utf-8"
+      );
+    });
+    closeActionPackBtn.addEventListener("click", () => {
+      actionPackSection.style.display = "none";
     });
 
     async function checkBackendHealth() {

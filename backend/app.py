@@ -97,6 +97,8 @@ def redact_pii_text(text: str) -> str:
     out = re.sub(r"\b[A-Za-z0-9._-]+@[A-Za-z]{2,}\b", "[UPI_REDACTED]", out)
     # Indian 10-digit phone numbers with optional +91 / 0 prefix and separators
     out = re.sub(r"(?<!\w)(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\w)", "[PHONE_REDACTED]", out)
+    # Social handles (@username)
+    out = re.sub(r"(?<![A-Za-z0-9._%+-])@[A-Za-z0-9_]{2,30}\b", "[HANDLE_REDACTED]", out)
     return out
 
 
@@ -298,6 +300,11 @@ class ReportRequest(BaseModel):
     entries: List[dict[str, Any]]
     target_language_code: str = "en-IN"
     redact_pii: bool = False
+    case_id: str = "CASE-001"
+    incident_type: str = "Stalking / Workplace"
+    first_seen: str = ""
+    last_seen: str = ""
+    include_action_pack: bool = True
 
 
 @app.post("/api/ingest-text")
@@ -511,16 +518,29 @@ async def generate_report(req: ReportRequest):
 
     generated_at = datetime.now(timezone.utc).isoformat()
     maybe_redact = redact_pii_text if req.redact_pii else (lambda v: v)
+    timestamps = sorted([e.get("created_at", "") for e in req.entries if e.get("created_at")])
+    first_seen = req.first_seen or (timestamps[0] if timestamps else generated_at)
+    last_seen = req.last_seen or (timestamps[-1] if timestamps else generated_at)
+
     lines = [
-        "# Aavaran Incident Evidence Dossier",
-        f"Generated At: {generated_at}",
-        f"PII Redaction: {'Enabled' if req.redact_pii else 'Disabled'}",
-        "Disclaimer: Drafting and organization aid only, not legal or law-enforcement advice.",
-        f"Total Entries: {len(req.entries)}",
+        "# Aavaran Incident Case Dossier & Action Pack",
+        f"- Case ID: `{req.case_id}`",
+        f"- Incident Type: {req.incident_type}",
+        f"- First Seen: {first_seen}",
+        f"- Last Seen: {last_seen}",
+        f"- Generated At: {generated_at}",
+        f"- PII Redaction (Safe Share): {'Enabled' if req.redact_pii else 'Disabled (Custody Copy)'}",
+        f"- Total Evidence Items: {len(req.entries)}",
         "",
+        "> Disclaimer: Aavaran is an evidence-organization and drafting aid, not legal or law-enforcement advice.",
+        "",
+        "---",
+        "",
+        "## 1. Cyber-Cell / Platform Complaint Summary (Chronological Facts)",
     ]
 
-    for idx, entry in enumerate(req.entries, start=1):
+    ordered_entries = sorted(req.entries, key=lambda e: e.get("created_at", ""))
+    for idx, entry in enumerate(ordered_entries, start=1):
         tag = entry.get("incident_tag", "Harassment")
         src_type = entry.get("source_type", "audio")
         filename = entry.get("filename", "unknown")
@@ -542,34 +562,49 @@ async def generate_report(req: ReportRequest):
             note_suffix = f" [Reviewer Note: {note}]" if note else ""
             spk = f" ({s['speaker']})" if s.get("speaker") else ""
             if s.get("is_proof") or s.get("status") == "proof":
-                flagged.append(f"[{s.get('label', 'PROOF')}]{spk} {txt}{note_suffix}")
+                flagged.append(f"[{s.get('label', 'PROOF')}]{spk} \"{txt}\"{note_suffix}")
             else:
                 safe.append(f"{spk.strip() + ' ' if spk else ''}{txt}{note_suffix}")
 
         lines.extend([
-            f"## Entry {idx}: {tag} ({src_type})",
-            f"- File: {filename}",
-            f"- Auto-Detected Case Type: {entry.get('suggested_incident_tag', tag)}",
+            f"### Item {idx}: {tag} ({src_type}) — {filename}",
+            f"- Manifest ID: `{entry.get('manifest_id', f'EV-{idx:03d}')}`",
             f"- Logged At: {created_at}",
-            f"- SHA-256: `{sha256}`",
+            f"- SHA-256 Custody Hash: `{sha256}`",
             "",
-            "### Flagged Proof Lines",
+            "#### Exact Flagged Quotes",
         ])
         if flagged:
             lines.extend(f"- {item}" for item in flagged)
         else:
             lines.append("- None marked")
 
-        lines.extend(["", "### Safe / Neutral Context"])
+        lines.extend(["", "#### Supporting Context"])
         if safe:
             lines.extend(f"- {item}" for item in safe)
         else:
             lines.append("- None")
 
-        lines.extend(["", "### Full Content", transcript or "(Empty)"])
+        lines.extend(["", "#### Transcript / Extracted Content", transcript or "(Empty)"])
         if translated:
-            lines.extend(["", f"### Translation ({entry.get('translated_language', req.target_language_code)})", translated])
+            lines.extend(["", f"#### Translation ({entry.get('translated_language', req.target_language_code)})", translated])
         lines.append("")
+
+    if req.include_action_pack:
+        lines.extend([
+            "---",
+            "",
+            "## 2. Optional Calm Boundary / Cease-Contact Draft (Separate from Evidence)",
+            "*(Use only if safe to send; do not engage if escalation or physical danger is present.)*",
+            "",
+            "> \"I am documenting all unwanted calls, messages, and visits. Do not contact me further by phone, messaging apps, social media, or in person. Any continued contact will be logged for formal reporting.\"",
+            "",
+            "## 3. Evidence Preservation Reminder",
+            "- Do not delete original chats, DMs, voicemails, or call logs before exporting backups.",
+            "- Record platform URLs, profile handles, phone numbers, and exact dates/times alongside each item.",
+            "- Keep original media files untouched so their SHA-256 custody hashes remain verifiable.",
+            "",
+        ])
 
     report_md = "\n".join(lines)
 
