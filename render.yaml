@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: aavaran-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r backend/requirements.txt || pip install fastapi uvicorn python-multipart sarvamai pydantic
+    startCommand: uvicorn backend.app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        value: https://aavaran.vercel.app,http://localhost:3000

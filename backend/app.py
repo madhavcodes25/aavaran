@@ -17,10 +17,13 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sarvamai import SarvamAI
 
+_cors_env = os.environ.get("CORS_ORIGINS", "").strip()
+CORS_ALLOW_ORIGINS = [o.strip() for o in _cors_env.split(",") if o.strip()] if _cors_env else ["*"]
+
 app = FastAPI(title="Aavaran API")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=CORS_ALLOW_ORIGINS,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -271,6 +274,8 @@ async def ingest_audio(file: UploadFile = File(...)):
     return {
         "filename": filename,
         "sha256": sha256,
+        "file_size_bytes": len(raw),
+        "content_type": content_type,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "language_code": getattr(res, "language_code", None),
         "transcript": transcript,
@@ -313,11 +318,14 @@ async def ingest_text(req: TextIngestRequest):
     if not cleaned:
         raise HTTPException(status_code=400, detail="Text content cannot be empty.")
 
-    sha256 = hashlib.sha256(cleaned.encode("utf-8")).hexdigest()
+    raw_bytes = cleaned.encode("utf-8")
+    sha256 = hashlib.sha256(raw_bytes).hexdigest()
     classified = split_and_classify_lines(cleaned)
     return {
         "filename": req.filename or "pasted_message.txt",
         "sha256": sha256,
+        "file_size_bytes": len(raw_bytes),
+        "content_type": "text/plain",
         "created_at": datetime.now(timezone.utc).isoformat(),
         "language_code": "auto",
         "transcript": cleaned,
@@ -429,6 +437,8 @@ async def ingest_image(
                     "ocr_error": ocr_detail,
                     "manual_text_required": True,
                     "sha256": sha256,
+                    "file_size_bytes": len(raw),
+                    "content_type": content_type,
                     "filename": filename,
                     "created_at": datetime.now(timezone.utc).isoformat(),
                 },
@@ -438,6 +448,8 @@ async def ingest_image(
         return {
             "filename": filename,
             "sha256": sha256,
+            "file_size_bytes": len(raw),
+            "content_type": content_type,
             "created_at": datetime.now(timezone.utc).isoformat(),
             "language_code": "auto",
             "transcript": extracted_text,
