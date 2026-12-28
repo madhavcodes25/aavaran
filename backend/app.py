@@ -60,6 +60,46 @@ BOUNDARY_ESCALATION_PHRASES = (
 )
 
 
+OCR_NOISE_EXACT = {
+    "4g", "lte", "5g", "wifi", "message", "type a message", "online",
+    "today", "yesterday", "missed voice call", "missed video call",
+    "this message was deleted", "you deleted this message",
+    "end-to-end encrypted", "tap for more info", "₹", "✓", "✓✓",
+}
+
+
+def is_ocr_noise(line: str) -> bool:
+    s = line.strip()
+    if not s:
+        return True
+    lower = s.lower()
+    if lower in OCR_NOISE_EXACT:
+        return True
+    if re.fullmatch(r"[\W_]+", s):
+        return True
+    if re.fullmatch(r"\d{1,2}:\d{2}(\s?[ap]m)?", lower):
+        return True
+    if re.fullmatch(r"\d+(\.\d+)?\s?(kb/s|mb/s|kbps|mbps|%)", lower):
+        return True
+    if re.fullmatch(r"[₹$]\s?\d+([.,]\d+)?", s):
+        return True
+    if len(s) <= 2 and not s.isalpha():
+        return True
+    return False
+
+
+def redact_pii_text(text: str) -> str:
+    if not text:
+        return text
+    # Email addresses
+    out = re.sub(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b", "[EMAIL_REDACTED]", text)
+    # UPI IDs (e.g. name@okaxis, 9876543210@ybl)
+    out = re.sub(r"\b[A-Za-z0-9._-]+@[A-Za-z]{2,}\b", "[UPI_REDACTED]", out)
+    # Indian 10-digit phone numbers with optional +91 / 0 prefix and separators
+    out = re.sub(r"(?<!\w)(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\w)", "[PHONE_REDACTED]", out)
+    return out
+
+
 def _rule_classify_line(line: str) -> tuple[str, bool, str]:
     lower = line.lower()
     for phrase in STALKING_THREAT_PHRASES:
@@ -119,68 +159,90 @@ def split_and_classify_lines(text: str, is_audio: bool = False, fallback_tag: st
             "segments": [],
             "flagged_proof": [],
             "safe_text": [],
+            "noise_count": 0,
             "suggested_incident_tag": fallback_tag,
         }
 
     segments: list[dict[str, Any]] = []
     for ln in lines:
-        label, is_proof, reason = _rule_classify_line(ln)
-        segments.append({
-            "text": ln,
-            "label": label,
-            "is_proof": is_proof,
-            "reason": reason,
-            "speaker": "Speaker A" if is_audio else None,
-        })
+        noise = is_ocr_noise(ln)
+        if noise:
+            segments.append({
+                "text": ln,
+                "label": "NOISE",
+                "is_proof": False,
+                "is_noise": True,
+                "status": "noise",
+                "reason": "ocr-noise",
+                "speaker": "Speaker A" if is_audio else None,
+                "note": "",
+            })
+        else:
+            label, is_proof, reason = _rule_classify_line(ln)
+            segments.append({
+                "text": ln,
+                "label": label,
+                "is_proof": is_proof,
+                "is_noise": False,
+                "status": "proof" if is_proof else "context",
+                "reason": reason,
+                "speaker": "Speaker A" if is_audio else None,
+                "note": "",
+            })
 
     if is_audio:
         _heuristic_speaker_turns(segments)
 
-    # Stage 2: Optional Sarvam 105B structured classification & turn-splitting
-    try:
-        speaker_instr = (
-            " Also assign each line a 'speaker' (e.g. 'Speaker A', 'Speaker B', 'Victim', 'Caller')."
-            if is_audio else ""
-        )
-        prompt = (
-            "Classify each numbered line with 'label' in "
-            "['STALKING / THREAT', 'HARASSMENT', 'BOUNDARY / ESCALATION', 'NEUTRAL']."
-            + speaker_instr
-            + " Return JSON object {\"items\": [{\"index\": 0, \"label\": \"...\", \"speaker\": \"...\"}]}.\n\n"
-            + "\n".join(f"{i}: {seg['text']}" for i, seg in enumerate(segments))
-        )
-        chat_res = client.chat.completions(
-            model="sarvam-105b",
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.0,
-            max_tokens=512,
-            response_format={"type": "json_object"},
-        )
-        content = chat_res.choices[0].message.content or "{}"
-        parsed = json.loads(content)
-        valid_labels = {"STALKING / THREAT", "HARASSMENT", "BOUNDARY / ESCALATION", "NEUTRAL"}
-        for item in parsed.get("items", []):
-            idx = item.get("index")
-            lbl = item.get("label")
-            if isinstance(idx, int) and 0 <= idx < len(segments) and lbl in valid_labels:
-                if segments[idx]["label"] == "NEUTRAL" or lbl != "NEUTRAL":
-                    segments[idx]["label"] = lbl
-                    segments[idx]["is_proof"] = lbl != "NEUTRAL"
-                    if lbl != "NEUTRAL" and segments[idx]["reason"] == "neutral":
-                        segments[idx]["reason"] = "sarvam-105b"
-                if is_audio and isinstance(item.get("speaker"), str) and item["speaker"].strip():
-                    segments[idx]["speaker"] = item["speaker"].strip()
-    except Exception:
-        pass
+    # Stage 2: Optional Sarvam 105B structured classification & turn-splitting on non-noise lines
+    non_noise_indices = [i for i, s in enumerate(segments) if not s["is_noise"]]
+    if non_noise_indices:
+        try:
+            speaker_instr = (
+                " Also assign each line a 'speaker' (e.g. 'Speaker A', 'Speaker B', 'Victim', 'Caller')."
+                if is_audio else ""
+            )
+            prompt = (
+                "Classify each numbered line with 'label' in "
+                "['STALKING / THREAT', 'HARASSMENT', 'BOUNDARY / ESCALATION', 'NEUTRAL']."
+                + speaker_instr
+                + " Return JSON object {\"items\": [{\"index\": 0, \"label\": \"...\", \"speaker\": \"...\"}]}.\n\n"
+                + "\n".join(f"{i}: {segments[i]['text']}" for i in non_noise_indices)
+            )
+            chat_res = client.chat.completions(
+                model="sarvam-105b",
+                messages=[{"role": "user", "content": prompt}],
+                temperature=0.0,
+                max_tokens=512,
+                response_format={"type": "json_object"},
+            )
+            content = chat_res.choices[0].message.content or "{}"
+            parsed = json.loads(content)
+            valid_labels = {"STALKING / THREAT", "HARASSMENT", "BOUNDARY / ESCALATION", "NEUTRAL"}
+            for item in parsed.get("items", []):
+                idx = item.get("index")
+                lbl = item.get("label")
+                if isinstance(idx, int) and 0 <= idx < len(segments) and not segments[idx]["is_noise"] and lbl in valid_labels:
+                    if segments[idx]["label"] == "NEUTRAL" or lbl != "NEUTRAL":
+                        segments[idx]["label"] = lbl
+                        segments[idx]["is_proof"] = lbl != "NEUTRAL"
+                        segments[idx]["status"] = "proof" if lbl != "NEUTRAL" else "context"
+                        if lbl != "NEUTRAL" and segments[idx]["reason"] == "neutral":
+                            segments[idx]["reason"] = "sarvam-105b"
+                    if is_audio and isinstance(item.get("speaker"), str) and item["speaker"].strip():
+                        segments[idx]["speaker"] = item["speaker"].strip()
+        except Exception:
+            pass
 
-    flagged_proof = [s["text"] for s in segments if s["is_proof"]]
-    safe_text = [s["text"] for s in segments if not s["is_proof"]]
+    flagged_proof = [s["text"] for s in segments if s["is_proof"] and not s["is_noise"]]
+    safe_text = [s["text"] for s in segments if not s["is_proof"] and not s["is_noise"]]
+    noise_count = sum(1 for s in segments if s["is_noise"])
     suggested_tag = _suggest_incident_tag(segments, is_audio=is_audio, fallback=fallback_tag)
 
     return {
         "segments": segments,
         "flagged_proof": flagged_proof,
         "safe_text": safe_text,
+        "noise_count": noise_count,
         "suggested_incident_tag": suggested_tag,
     }
 
@@ -235,6 +297,7 @@ class BriefingAudioRequest(BaseModel):
 class ReportRequest(BaseModel):
     entries: List[dict[str, Any]]
     target_language_code: str = "en-IN"
+    redact_pii: bool = False
 
 
 @app.post("/api/ingest-text")
@@ -447,9 +510,11 @@ async def generate_report(req: ReportRequest):
         raise HTTPException(status_code=400, detail="No evidence entries to export.")
 
     generated_at = datetime.now(timezone.utc).isoformat()
+    maybe_redact = redact_pii_text if req.redact_pii else (lambda v: v)
     lines = [
         "# Aavaran Incident Evidence Dossier",
         f"Generated At: {generated_at}",
+        f"PII Redaction: {'Enabled' if req.redact_pii else 'Disabled'}",
         "Disclaimer: Drafting and organization aid only, not legal or law-enforcement advice.",
         f"Total Entries: {len(req.entries)}",
         "",
@@ -461,20 +526,25 @@ async def generate_report(req: ReportRequest):
         filename = entry.get("filename", "unknown")
         created_at = entry.get("created_at", "")
         sha256 = entry.get("sha256", "")
-        transcript = entry.get("transcript", "")
-        translated = entry.get("translated_text")
+        transcript = maybe_redact(entry.get("transcript", ""))
+        translated = maybe_redact(entry.get("translated_text") or "")
 
         segments = entry.get("segments") or []
-        flagged = [
-            f"[{s.get('label', 'PROOF')}]"
-            + (f" ({s['speaker']})" if s.get("speaker") else "")
-            + f" {s.get('text', '')}"
-            for s in segments if s.get("is_proof") and s.get("text")
-        ]
-        safe = [
-            (f"({s['speaker']}) " if s.get("speaker") else "") + s.get("text", "")
-            for s in segments if not s.get("is_proof") and s.get("text")
-        ]
+        flagged = []
+        safe = []
+        for s in segments:
+            if s.get("is_noise") or s.get("status") == "noise":
+                continue
+            txt = maybe_redact(s.get("text", ""))
+            if not txt:
+                continue
+            note = maybe_redact(s.get("note", "") or "")
+            note_suffix = f" [Reviewer Note: {note}]" if note else ""
+            spk = f" ({s['speaker']})" if s.get("speaker") else ""
+            if s.get("is_proof") or s.get("status") == "proof":
+                flagged.append(f"[{s.get('label', 'PROOF')}]{spk} {txt}{note_suffix}")
+            else:
+                safe.append(f"{spk.strip() + ' ' if spk else ''}{txt}{note_suffix}")
 
         lines.extend([
             f"## Entry {idx}: {tag} ({src_type})",
