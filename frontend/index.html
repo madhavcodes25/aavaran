@@ -1320,6 +1320,8 @@
         if (res.status === 422) {
           const errData = await res.json().catch(() => null);
           if (errData && errData.manual_text_required) {
+            const statusTag = errData.ocr_status ? `[${errData.ocr_status}] ` : "";
+            const reason = errData.ocr_error || errData.detail || "Document AI request rejected.";
             pushEntryFromResponse(
               {
                 source_type: "image",
@@ -1327,13 +1329,13 @@
                 filename: errData.filename || file.name,
                 sha256: errData.sha256 || "",
                 created_at: errData.created_at || new Date().toISOString(),
-                transcript: "[OCR unavailable — paste screenshot text in Text / DM tab]",
+                transcript: `OCR diagnostic ${statusTag}— ${reason}\n(You can paste the screenshot text in the Text / DM tab to classify lines.)`,
                 segments: []
               },
               "image",
               file.name
             );
-            showError(`Screenshot logged with SHA-256, but OCR failed (${errData.ocr_error || "unavailable"}). Paste text in Text / DM tab.`);
+            showError(`Screenshot logged with SHA-256. OCR diagnostic ${statusTag}: ${reason}`);
             return;
           }
         }

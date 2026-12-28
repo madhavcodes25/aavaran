@@ -261,19 +261,31 @@ def _extract_doc_ai_text(results: Any) -> str:
     docs = getattr(results, "documents", None) or []
     parts: list[str] = []
     for doc in docs:
-        for attr in ("markdown", "content", "text"):
-            val = getattr(doc, attr, None)
-            if isinstance(val, str) and val.strip():
-                parts.append(val.strip())
-                break
-        else:
-            pages = getattr(doc, "pages", None) or []
+        pages = getattr(doc, "pages", None) or []
+        if pages:
             for p in pages:
-                for attr in ("markdown", "content", "text"):
-                    val = getattr(p, attr, None)
-                    if isinstance(val, str) and val.strip():
-                        parts.append(val.strip())
-                        break
+                blocks = getattr(p, "blocks", None) or []
+                if blocks:
+                    sorted_blocks = sorted(
+                        blocks,
+                        key=lambda b: getattr(b, "reading_order", 0) or 0,
+                    )
+                    for b in sorted_blocks:
+                        txt = getattr(b, "text", None)
+                        if isinstance(txt, str) and txt.strip():
+                            parts.append(txt.strip())
+                else:
+                    for attr in ("markdown", "content", "text"):
+                        val = getattr(p, attr, None)
+                        if isinstance(val, str) and val.strip():
+                            parts.append(val.strip())
+                            break
+        else:
+            for attr in ("markdown", "content", "text"):
+                val = getattr(doc, attr, None)
+                if isinstance(val, str) and val.strip():
+                    parts.append(val.strip())
+                    break
     return "\n".join(parts).strip()
 
 
@@ -312,29 +324,39 @@ async def ingest_image(
         try:
             job = client.doc_ai.parse(
                 file=[(filename, io.BytesIO(raw), content_type)],
-                output_format="md",
+                output_format="json",
             )
             job_id = job.job_id
-            for _ in range(20):
+            for _ in range(30):
                 status_res = client.doc_ai.get_status(job_id)
                 state = (getattr(status_res, "status", "") or "").lower()
-                if state in ("completed", "succeeded", "done"):
+                if state in ("completed", "partially_completed", "succeeded", "done"):
                     break
-                if state in ("failed", "error"):
-                    err_msg = getattr(status_res, "error", None) or "Document AI job failed."
+                if state in ("failed", "rejected", "error"):
+                    err_msg = getattr(status_res, "error", None) or f"Document AI job {state}."
                     raise RuntimeError(str(err_msg))
                 await asyncio.sleep(0.75)
             else:
-                raise RuntimeError("Screenshot OCR timed out.")
+                raise RuntimeError("Screenshot OCR timed out while waiting for Document AI.")
 
-            results = client.doc_ai.get_results(job_id, format="md")
+            results = client.doc_ai.get_results(job_id, format="json")
             extracted_text = _extract_doc_ai_text(results)
+            if not extracted_text:
+                raise RuntimeError("Document AI completed but returned no text blocks.")
         except Exception as ocr_exc:
+            status_code = getattr(ocr_exc, "status_code", None)
+            body = getattr(ocr_exc, "body", None)
+            ocr_status = f"http_{status_code}" if status_code else type(ocr_exc).__name__
+            ocr_detail = f"{type(ocr_exc).__name__}"
+            if status_code:
+                ocr_detail += f" (HTTP {status_code})"
+            ocr_detail += f": {body if body is not None else ocr_exc}"
             return JSONResponse(
                 status_code=422,
                 content={
-                    "detail": f"Screenshot OCR failed ({type(ocr_exc).__name__}): {ocr_exc}",
-                    "ocr_error": f"{type(ocr_exc).__name__}: {ocr_exc}",
+                    "detail": f"Screenshot OCR failed — {ocr_detail}",
+                    "ocr_status": ocr_status,
+                    "ocr_error": ocr_detail,
                     "manual_text_required": True,
                     "sha256": sha256,
                     "filename": filename,
@@ -351,6 +373,8 @@ async def ingest_image(
             "transcript": extracted_text,
             "incident_tag": classified.get("suggested_incident_tag", incident_tag),
             "source_type": "image",
+            "ocr_status": "completed",
+            "ocr_error": None,
             "manual_text_required": False,
             **classified,
         }
