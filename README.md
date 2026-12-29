@@ -2,7 +2,25 @@
 
 **Privacy-first voice, message, and screenshot evidence-triage workbench for women facing online harassment, stalking, or coercive calls.**
 
+**Live App:** [https://aavaran-phi.vercel.app/](https://aavaran-phi.vercel.app/)
+
 > **Disclaimer:** Aavaran is an evidence-organization and drafting aid only, not legal or police advice. All evidence items stay in browser memory for the active session and are never persisted to a database.
+
+---
+
+## Screenshots
+
+### Landing & Overview
+![Aavaran Landing View](screenshots/home.png)
+
+### Screenshot OCR & Integrity Ledger
+![Aavaran Screenshot Inspector](screenshots/ss.png)
+
+### Voice Evidence Triage
+![Aavaran Voice Evidence](screenshots/voice.png)
+
+### Printable Evidence & Escalation Report
+![Aavaran Printable Report](screenshots/report.png)
 
 ---
 
@@ -48,25 +66,6 @@ python3 -m http.server 3000 --directory frontend
 ```
 
 Open **http://localhost:3000/** in your browser (or click **Load Redacted Demo Case** to test the UI immediately).
-
----
-
-## Deployment (Render Backend + Vercel Frontend)
-
-### 1. Deploy Backend on Render
-- Connect your GitHub repo (`madhavcodes25/aavaran`) to Render using `render.yaml` (or create a Web Service manually):
-  - **Start Command:** `uvicorn backend.app:app --host 0.0.0.0 --port $PORT`
-  - **Health Check Path:** `/api/health`
-  - **Environment Variables:**
-    - `SARVAM_API_KEY`: Your Sarvam AI subscription key
-    - `CORS_ORIGINS`: Comma-separated list of allowed frontend URLs (e.g., `https://your-app.vercel.app,http://localhost:3000`)
-
-### 2. Deploy Frontend on Vercel
-- Import the repo in Vercel (uses `vercel.json` to serve `frontend/index.html` and `frontend/config.js`).
-- Update `frontend/config.js` with your deployed Render backend URL:
-  ```js
-  window.AAVARAN_API_BASE = "https://your-render-service.onrender.com";
-  ```
 
 ---
 
