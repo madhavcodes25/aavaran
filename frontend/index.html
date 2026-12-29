@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Aavaran — Privacy-First Evidence Workbench</title>
+  <title>Aavaran. — Women's Safety &amp; Cyber-Evidence Workbench</title>
   <script src="/config.js" onerror="void 0"></script>
   <style>
     *, *::before, *::after {
@@ -11,25 +11,26 @@
     }
 
     :root {
-      --bg: #0d0f12;
-      --surface: #13161b;
-      --surface-elevated: #191d24;
-      --border: #252932;
-      --border-subtle: #1e222a;
-      --text: #f1f2f5;
-      --text-muted: #939aa6;
-      --pink: #e899a8;
-      --pink-hover: #f0aab7;
-      --pink-soft: rgba(232, 153, 168, 0.14);
-      --pink-border: rgba(232, 153, 168, 0.42);
-      --danger: #b91c1c;
-      --danger-hover: #dc2626;
-      --proof-bg: rgba(232, 153, 168, 0.12);
-      --proof-border: rgba(232, 153, 168, 0.42);
-      --escalation-bg: rgba(217, 119, 6, 0.12);
-      --escalation-border: rgba(251, 191, 36, 0.35);
-      --info-bg: rgba(59, 130, 246, 0.1);
-      --info-border: rgba(96, 165, 250, 0.3);
+      --bg: #090a0f;
+      --surface: rgba(17, 19, 26, 0.72);
+      --surface-solid: #11131a;
+      --surface-elevated: rgba(25, 29, 39, 0.82);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f4f5f8;
+      --text-muted: #98a0b0;
+      --pink: #ec4899;
+      --pink-soft: rgba(236, 72, 153, 0.14);
+      --pink-glow: rgba(236, 72, 153, 0.45);
+      --pink-border: rgba(236, 72, 153, 0.42);
+      --rose: #f472b6;
+      --danger: #dc2626;
+      --danger-hover: #ef4444;
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.12);
+      --amber-border: rgba(245, 158, 11, 0.35);
+      --emerald: #34d399;
+      --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       --serif: Georgia, "Times New Roman", Times, serif;
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
     }
@@ -37,91 +38,226 @@
     html, body {
       margin: 0;
       padding: 0;
+      min-height: 100%;
       background: var(--bg);
       color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      font-family: var(--sans);
       font-size: 14px;
-      line-height: 1.5;
+      line-height: 1.55;
       overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
     }
 
     .num { font-variant-numeric: tabular-nums; }
     .mono { font-family: var(--mono); }
     .serif { font-family: var(--serif); }
 
-    /* Top Header */
-    .header-bar {
-      position: sticky;
+    /* =========================================
+       AMBIENT GPU BACKGROUND & NOISE OVERLAY
+       ========================================= */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .mesh-orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(110px);
+      opacity: 0.32;
+      will-change: transform;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .orb-1 {
+      width: 520px;
+      height: 520px;
+      top: -140px;
+      left: -120px;
+      background: radial-gradient(circle, rgba(236, 72, 153, 0.55), transparent 70%);
+      animation: driftA 18s ease-in-out infinite alternate;
+    }
+
+    .orb-2 {
+      width: 460px;
+      height: 460px;
+      bottom: -140px;
+      right: -100px;
+      background: radial-gradient(circle, rgba(139, 92, 246, 0.38), transparent 70%);
+      animation: driftB 22s ease-in-out infinite alternate;
+    }
+
+    .orb-3 {
+      width: 340px;
+      height: 340px;
+      top: 42%;
+      left: 55%;
+      background: radial-gradient(circle, rgba(244, 114, 182, 0.25), transparent 70%);
+      animation: driftA 26s ease-in-out infinite alternate-reverse;
+    }
+
+    @keyframes driftA {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(45px, 35px, 0) scale(1.08); }
+    }
+
+    @keyframes driftB {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(-40px, -30px, 0) scale(1.06); }
+    }
+
+    .noise-overlay {
+      position: fixed;
+      inset: -50%;
+      width: 200%;
+      height: 200%;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0.035;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      animation: grainShift 14s steps(8) infinite;
+    }
+
+    @keyframes grainShift {
+      0%, 100% { transform: translate3d(0, 0, 0); }
+      25% { transform: translate3d(-2%, 2%, 0); }
+      50% { transform: translate3d(2%, -2%, 0); }
+      75% { transform: translate3d(-1%, -1%, 0); }
+    }
+
+    /* =========================================
+       CUSTOM CURSOR (DESKTOP FINE POINTER ONLY)
+       ========================================= */
+    .cursor-dot,
+    .cursor-ring {
+      display: none;
+      position: fixed;
       top: 0;
-      z-index: 25;
-      background: rgba(13, 15, 18, 0.94);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid var(--border);
-      padding: 0.7rem 1.25rem;
+      left: 0;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate3d(-100px, -100px, 0);
     }
 
-    .header-inner {
-      max-width: 1320px;
-      margin: 0 auto;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 0.75rem;
+    @media (pointer: fine) {
+      body.custom-cursor-active {
+        cursor: none;
+      }
+      body.custom-cursor-active a,
+      body.custom-cursor-active button {
+        cursor: none;
+      }
+      body.custom-cursor-active input,
+      body.custom-cursor-active textarea,
+      body.custom-cursor-active select,
+      body.custom-cursor-active .report-modal,
+      body.custom-cursor-active .report-modal * {
+        cursor: auto !important;
+      }
+      .cursor-dot {
+        display: block;
+        width: 7px;
+        height: 7px;
+        margin: -3.5px 0 0 -3.5px;
+        border-radius: 50%;
+        background: var(--pink);
+        box-shadow: 0 0 12px var(--pink-glow);
+        transition: opacity 0.15s ease, transform 0.12s ease;
+      }
+      .cursor-ring {
+        display: block;
+        width: 30px;
+        height: 30px;
+        margin: -15px 0 0 -15px;
+        border-radius: 50%;
+        border: 1.5px solid rgba(236, 72, 153, 0.55);
+        transition: width 0.2s ease, height 0.2s ease, margin 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, opacity 0.15s ease;
+      }
+      .cursor-ring.hovering {
+        width: 44px;
+        height: 44px;
+        margin: -22px 0 0 -22px;
+        border-color: var(--pink);
+        background: rgba(236, 72, 153, 0.08);
+      }
+      .cursor-hidden {
+        opacity: 0 !important;
+      }
     }
 
-    .brand {
-      display: flex;
+    @media (prefers-reduced-motion: reduce) {
+      .mesh-orb, .noise-overlay {
+        animation: none !important;
+      }
+      .cursor-dot, .cursor-ring {
+        display: none !important;
+      }
+      body.custom-cursor-active,
+      body.custom-cursor-active a,
+      body.custom-cursor-active button {
+        cursor: auto !important;
+      }
+    }
+
+    /* =========================================
+       BRAND WORDMARK & SHARED GLASS SURFACES
+       ========================================= */
+    .wordmark {
+      display: inline-flex;
       align-items: baseline;
-      gap: 0.65rem;
-      min-width: 0;
-    }
-
-    .brand-title {
-      margin: 0;
-      font-family: var(--serif);
-      font-size: 1.3rem;
-      font-weight: 700;
-      letter-spacing: -0.01em;
+      font-family: var(--sans);
+      font-weight: 800;
+      letter-spacing: -0.03em;
       color: var(--text);
+      text-decoration: none;
+      user-select: none;
     }
 
-    .brand-dot {
+    .wordmark-dot {
       color: var(--pink);
+      text-shadow: 0 0 14px var(--pink-glow);
     }
 
-    .brand-sub {
-      font-size: 0.78rem;
-      color: var(--text-muted);
-    }
-
-    .header-controls {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.45rem;
+    .glass-panel {
+      background: var(--surface);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.35);
+      min-width: 0;
     }
 
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 0.35rem;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 0.45rem 0.78rem;
-      font-size: 0.8rem;
+      gap: 0.4rem;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 0.5rem 0.9rem;
+      font-size: 0.82rem;
       font-weight: 600;
+      font-family: inherit;
       cursor: pointer;
       text-decoration: none;
-      transition: background-color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+      transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, opacity 0.14s ease;
       white-space: nowrap;
       background: var(--surface-elevated);
       color: var(--text);
     }
 
     .btn:hover:not(:disabled) {
-      background: #222732;
+      background: rgba(38, 43, 56, 0.95);
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+
+    .btn:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible {
+      outline: 2px solid var(--pink);
+      outline-offset: 2px;
     }
 
     .btn:disabled {
@@ -131,22 +267,19 @@
 
     .btn-pink {
       background: var(--pink);
-      color: #111317;
-      border-color: transparent;
-    }
-    .btn-pink:hover:not(:disabled) {
-      background: var(--pink-hover);
-    }
-
-    .btn-recording {
-      background: var(--danger);
       color: #fff;
       border-color: transparent;
+      box-shadow: 0 4px 18px rgba(236, 72, 153, 0.32);
+    }
+
+    .btn-pink:hover:not(:disabled) {
+      background: #f43f8e;
+      box-shadow: 0 6px 24px rgba(236, 72, 153, 0.45);
     }
 
     .btn-wipe {
       background: transparent;
-      color: var(--pink);
+      color: var(--rose);
       border-color: var(--pink-border);
     }
     .btn-wipe:hover:not(:disabled) {
@@ -157,34 +290,40 @@
       background: var(--danger);
       color: #fff;
       border-color: transparent;
+      font-weight: 700;
     }
     .btn-exit:hover {
       background: var(--danger-hover);
     }
 
+    .btn-recording {
+      background: var(--danger);
+      color: #fff;
+      border-color: transparent;
+    }
+
     .btn-xs {
-      padding: 0.24rem 0.52rem;
+      padding: 0.26rem 0.56rem;
       font-size: 0.74rem;
-      border-radius: 5px;
+      border-radius: 6px;
     }
 
     .link-danger {
       background: transparent;
       border: 0;
-      color: var(--pink);
+      color: var(--rose);
       text-decoration: underline;
       font-size: 0.8rem;
       cursor: pointer;
       padding: 0.2rem 0.3rem;
     }
-    .link-danger:hover { color: var(--pink-hover); }
 
     select, input[type="file"], textarea, input[type="text"] {
-      background: var(--bg);
+      background: rgba(9, 10, 15, 0.78);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 0.42rem 0.6rem;
+      border-radius: 8px;
+      padding: 0.45rem 0.65rem;
       font-size: 0.82rem;
       font-family: inherit;
       max-width: 100%;
@@ -192,13 +331,269 @@
 
     textarea {
       width: 100%;
-      min-height: 88px;
+      min-height: 90px;
       resize: vertical;
     }
 
-    /* Main Layout */
-    .shell {
-      max-width: 1320px;
+    /* =========================================
+       VIEW SWITCHING & ENTRANCE ANIMATIONS
+       ========================================= */
+    .app-layer {
+      position: relative;
+      z-index: 2;
+      min-height: 100vh;
+    }
+
+    .view-section {
+      display: none;
+      animation: fadeSlideIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .view-section.active {
+      display: block;
+    }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .stagger-1 { animation: fadeSlideIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.04s both; }
+    .stagger-2 { animation: fadeSlideIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both; }
+    .stagger-3 { animation: fadeSlideIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both; }
+    .stagger-4 { animation: fadeSlideIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.28s both; }
+
+    /* =========================================
+       LANDING VIEW
+       ========================================= */
+    .landing-nav {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 1.25rem 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .landing-container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem 4rem;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
+      gap: 2.25rem;
+      align-items: center;
+      margin-bottom: 3rem;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.28rem 0.7rem;
+      border-radius: 999px;
+      border: 1px solid var(--pink-border);
+      background: var(--pink-soft);
+      color: var(--rose);
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      margin-bottom: 1rem;
+    }
+
+    .hero-title {
+      margin: 0 0 1rem;
+      font-size: clamp(2.2rem, 4.4vw, 3.5rem);
+      font-weight: 800;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+    }
+
+    .hero-title .serif-italic {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-style: italic;
+      color: var(--rose);
+    }
+
+    .hero-copy {
+      margin: 0 0 1.6rem;
+      font-size: 1.02rem;
+      color: var(--text-muted);
+      max-width: 56ch;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+    }
+
+    .btn-lg {
+      padding: 0.72rem 1.25rem;
+      font-size: 0.9rem;
+      border-radius: 10px;
+    }
+
+    .hero-preview-card {
+      padding: 1.25rem;
+      position: relative;
+    }
+
+    .hero-preview-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.65rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.82rem;
+    }
+    .hero-preview-row:last-child { border-bottom: 0; }
+
+    /* Interactive Capability Showcase */
+    .capability-section {
+      margin-bottom: 2.5rem;
+    }
+
+    .cap-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .cap-tab {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 0.5rem 0.9rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .cap-tab.active {
+      background: var(--pink-soft);
+      border-color: var(--pink-border);
+      color: var(--text);
+    }
+
+    .cap-panel {
+      padding: 1.35rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(240px, 0.8fr);
+      gap: 1.25rem;
+      align-items: center;
+    }
+
+    .cap-title {
+      margin: 0 0 0.4rem;
+      font-family: var(--serif);
+      font-size: 1.35rem;
+    }
+
+    .cap-desc {
+      margin: 0 0 0.85rem;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    .cap-meta-box {
+      padding: 0.9rem;
+      border-radius: 8px;
+      background: rgba(9, 10, 15, 0.72);
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+    }
+
+    /* Trust Strip */
+    .trust-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.85rem;
+    }
+
+    .trust-item {
+      padding: 1rem;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .trust-item strong {
+      display: block;
+      font-size: 0.84rem;
+      margin-bottom: 0.25rem;
+      color: var(--text);
+    }
+
+    .trust-item span {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    /* =========================================
+       WORKBENCH VIEW
+       ========================================= */
+    .wb-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(9, 10, 15, 0.86);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+      padding: 0.65rem 1.25rem;
+    }
+
+    .wb-header-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .wb-brand-group {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .wb-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .lang-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.18rem 0.45rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(9, 10, 15, 0.55);
+    }
+
+    .lang-auto-tag {
+      font-size: 0.7rem;
+      color: var(--rose);
+      font-weight: 600;
+    }
+
+    .wb-shell {
+      max-width: 1360px;
       margin: 0 auto;
       padding: 1rem 1.25rem 3rem;
     }
@@ -211,34 +606,34 @@
       gap: 0.5rem;
       padding: 0.5rem 0.85rem;
       background: var(--surface);
-      border: 1px solid var(--border-subtle);
-      border-radius: 6px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
       font-size: 0.78rem;
       color: var(--text-muted);
       margin-bottom: 0.85rem;
     }
 
-    /* Banners */
+    /* Banners & Skeleton */
     .banner {
       display: none;
       align-items: center;
       justify-content: space-between;
       gap: 0.75rem;
-      padding: 0.6rem 0.85rem;
-      border-radius: 6px;
+      padding: 0.65rem 0.9rem;
+      border-radius: 8px;
       margin-bottom: 0.85rem;
       font-size: 0.82rem;
       word-break: break-word;
     }
     .banner.visible { display: flex; }
     .banner-loading {
-      background: var(--info-bg);
-      border: 1px solid var(--info-border);
+      background: rgba(59, 130, 246, 0.12);
+      border: 1px solid rgba(96, 165, 250, 0.35);
       color: #bfdbfe;
     }
     .banner-error {
-      background: var(--proof-bg);
-      border: 1px solid var(--proof-border);
+      background: var(--pink-soft);
+      border: 1px solid var(--pink-border);
       color: #fbcfe8;
     }
     .banner-close {
@@ -247,13 +642,12 @@
       color: inherit;
       font-size: 1.05rem;
       cursor: pointer;
-      line-height: 1;
     }
 
     .spinner {
       width: 14px;
       height: 14px;
-      border: 2px solid rgba(232, 153, 168, 0.3);
+      border: 2px solid rgba(236, 72, 153, 0.3);
       border-top-color: var(--pink);
       border-radius: 50%;
       animation: spin 0.75s linear infinite;
@@ -261,17 +655,22 @@
     }
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    /* Case Strip */
-    .panel {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      min-width: 0;
+    .skeleton-bar {
+      height: 14px;
+      border-radius: 6px;
+      background: linear-gradient(90deg, rgba(255,255,255,0.05) 25%, rgba(236,72,153,0.12) 50%, rgba(255,255,255,0.05) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite;
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
     }
 
+    /* Case Builder */
     .panel-head {
-      padding: 0.65rem 0.9rem;
-      border-bottom: 1px solid var(--border-subtle);
+      padding: 0.65rem 0.95rem;
+      border-bottom: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -280,28 +679,28 @@
 
     .panel-title {
       margin: 0;
-      font-size: 0.78rem;
+      font-size: 0.75rem;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.06em;
       color: var(--text-muted);
     }
 
     .panel-body {
-      padding: 0.85rem 0.9rem;
+      padding: 0.85rem 0.95rem;
     }
 
     .case-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-      gap: 0.55rem;
-      margin-bottom: 0.6rem;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0.65rem;
+      margin-bottom: 0.65rem;
     }
 
     .case-field {
       display: flex;
       flex-direction: column;
-      gap: 0.2rem;
+      gap: 0.22rem;
       font-size: 0.74rem;
       color: var(--text-muted);
     }
@@ -310,58 +709,89 @@
       display: flex;
       flex-wrap: wrap;
       gap: 0.45rem 0.9rem;
-      font-size: 0.76rem;
-      color: var(--text-muted);
-      padding-top: 0.45rem;
-      border-top: 1px solid var(--border-subtle);
+      padding-top: 0.55rem;
+      border-top: 1px solid var(--border);
     }
 
-    .readiness-item.ok { color: var(--pink); }
+    .readiness-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      background: rgba(9, 10, 15, 0.5);
+    }
 
-    /* Outer Grid: Left Sidebar (Intake + Custody Queue) + Right Editorial Inspector */
-    .workbench {
+    .readiness-pill.ok {
+      border-color: var(--pink-border);
+      background: var(--pink-soft);
+      color: var(--rose);
+    }
+
+    /* Workbench Grid */
+    .wb-grid {
       display: grid;
-      grid-template-columns: 320px minmax(0, 1fr);
+      grid-template-columns: 330px minmax(0, 1fr);
       gap: 1rem;
       align-items: start;
     }
 
-    .tabs {
-      display: flex;
-      gap: 0.35rem;
-      margin-bottom: 0.75rem;
+    .seg-tabs {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: rgba(9, 10, 15, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      margin-bottom: 0.8rem;
     }
 
-    .tab-btn {
-      flex: 1;
-      background: transparent;
-      color: var(--text-muted);
-      border: 1px solid var(--border);
+    .seg-tab-indicator {
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      left: 3px;
+      width: calc((100% - 6px) / 3);
       border-radius: 6px;
-      padding: 0.36rem 0.35rem;
+      background: var(--pink-soft);
+      border: 1px solid var(--pink-border);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    .seg-tab-btn {
+      position: relative;
+      z-index: 1;
+      background: transparent;
+      border: 0;
+      color: var(--text-muted);
+      padding: 0.4rem 0.25rem;
       font-size: 0.76rem;
       font-weight: 600;
       cursor: pointer;
+      transition: color 0.16s ease;
     }
 
-    .tab-btn.active {
-      background: var(--surface-elevated);
+    .seg-tab-btn.active {
       color: var(--text);
-      border-color: var(--pink);
     }
 
     .tab-panel { display: none; }
-    .tab-panel.active { display: block; }
+    .tab-panel.active { display: block; animation: fadeSlideIn 0.22s ease both; }
 
     .intake-stack {
       display: flex;
       flex-direction: column;
-      gap: 0.55rem;
+      gap: 0.6rem;
     }
 
     .hint-text {
       margin: 0;
-      font-size: 0.77rem;
+      font-size: 0.76rem;
       color: var(--text-muted);
     }
 
@@ -380,18 +810,19 @@
       text-align: left;
       background: transparent;
       border: 0;
-      border-bottom: 1px solid var(--border-subtle);
-      padding: 0.65rem 0.9rem;
+      border-bottom: 1px solid var(--border);
+      padding: 0.7rem 0.95rem;
       color: var(--text);
       cursor: pointer;
       display: flex;
       flex-direction: column;
-      gap: 0.2rem;
+      gap: 0.22rem;
+      transition: background-color 0.14s ease;
     }
     .queue-item:last-child { border-bottom: 0; }
-    .queue-item:hover { background: rgba(255, 255, 255, 0.02); }
+    .queue-item:hover { background: rgba(255, 255, 255, 0.03); }
     .queue-item.active {
-      background: var(--surface-elevated);
+      background: rgba(236, 72, 153, 0.08);
       box-shadow: inset 3px 0 0 var(--pink);
     }
 
@@ -423,22 +854,22 @@
     .pill {
       display: inline-flex;
       align-items: center;
-      padding: 0.14rem 0.48rem;
+      padding: 0.14rem 0.5rem;
       border-radius: 999px;
       font-size: 0.71rem;
       font-weight: 600;
       border: 1px solid var(--border);
-      background: var(--surface-elevated);
+      background: rgba(9, 10, 15, 0.55);
       color: var(--text-muted);
     }
 
     .pill-pink {
       background: var(--pink-soft);
       border-color: var(--pink-border);
-      color: var(--pink);
+      color: var(--rose);
     }
 
-    /* Editorial Evidence Inspector (Matching Reference) */
+    /* Inspector */
     .inspector-empty {
       padding: 4rem 1.5rem;
       text-align: center;
@@ -448,7 +879,7 @@
     .inspector-empty strong {
       display: block;
       font-family: var(--serif);
-      font-size: 1.2rem;
+      font-size: 1.25rem;
       color: var(--text);
       margin-bottom: 0.4rem;
     }
@@ -470,7 +901,6 @@
       font-size: 1.85rem;
       font-weight: 700;
       line-height: 1.15;
-      letter-spacing: -0.01em;
       word-break: break-word;
     }
 
@@ -482,45 +912,44 @@
 
     .inspector-two-col {
       display: grid;
-      grid-template-columns: minmax(260px, 0.92fr) minmax(300px, 1.08fr);
+      grid-template-columns: minmax(250px, 0.9fr) minmax(290px, 1.1fr);
       gap: 1.1rem;
       align-items: start;
     }
 
-    /* Left Pane: Preview + Copy Variants + CTA */
     .preview-box {
       border: 1px solid var(--border);
-      background: var(--bg);
-      border-radius: 4px;
+      background: rgba(9, 10, 15, 0.75);
+      border-radius: 8px;
       overflow: hidden;
     }
 
     .preview-topbar {
       padding: 0.5rem 0.75rem;
-      border-bottom: 1px solid var(--border-subtle);
+      border-bottom: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       color: var(--text-muted);
     }
 
     .preview-img {
       display: block;
       width: 100%;
-      max-height: 290px;
+      max-height: 280px;
       object-fit: contain;
-      background: #0a0b0e;
+      background: #07080c;
     }
 
     .preview-chat-bubbles {
       padding: 0.75rem;
-      background: #f5f6f8;
+      background: #f5f6f9;
       color: #16181d;
       display: flex;
       flex-direction: column;
       gap: 0.45rem;
-      max-height: 290px;
+      max-height: 280px;
       overflow-y: auto;
     }
 
@@ -536,12 +965,12 @@
 
     .chat-bubble.is-proof {
       background: #fce7f3;
-      border-left: 3px solid #db2777;
+      border-left: 3px solid var(--pink);
     }
 
     .copy-variants {
       padding: 0.7rem 0.85rem;
-      border-top: 1px solid var(--border-subtle);
+      border-top: 1px solid var(--border);
       display: flex;
       flex-direction: column;
       gap: 0.35rem;
@@ -554,10 +983,7 @@
       gap: 0.5rem;
       color: var(--text-muted);
     }
-
-    .variant-row.active {
-      color: var(--text);
-    }
+    .variant-row.active { color: var(--text); }
 
     .dot {
       width: 7px;
@@ -566,10 +992,10 @@
       border: 1px solid var(--text-muted);
       flex-shrink: 0;
     }
-
     .dot.filled {
       background: var(--pink);
       border-color: var(--pink);
+      box-shadow: 0 0 8px var(--pink-glow);
     }
 
     .cta-full {
@@ -578,19 +1004,19 @@
       padding: 0.65rem 0.9rem;
       font-size: 0.84rem;
       font-weight: 700;
-      border-radius: 4px;
     }
 
-    /* Right Pane: Integrity and authenticity signals ledger */
+    /* Integrity Ledger */
     .ledger-box {
       border: 1px solid var(--border);
-      background: var(--bg);
-      border-radius: 4px;
+      background: rgba(9, 10, 15, 0.72);
+      border-radius: 8px;
+      overflow: hidden;
     }
 
     .ledger-head {
       padding: 0.65rem 0.9rem;
-      border-bottom: 1px solid var(--border-subtle);
+      border-bottom: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -600,28 +1026,24 @@
 
     .ledger-intro {
       padding: 0.85rem 0.9rem;
-      border-bottom: 1px solid var(--border-subtle);
+      border-bottom: 1px solid var(--border);
       font-family: var(--serif);
       font-size: 0.96rem;
       line-height: 1.45;
-      color: var(--text);
     }
 
     .ledger-row {
       display: grid;
-      grid-template-columns: 145px minmax(0, 1fr);
+      grid-template-columns: 140px minmax(0, 1fr);
       gap: 0.75rem;
       padding: 0.65rem 0.9rem;
-      border-bottom: 1px solid var(--border-subtle);
+      border-bottom: 1px solid var(--border);
       font-size: 0.78rem;
       align-items: start;
     }
     .ledger-row:last-child { border-bottom: 0; }
 
-    .ledger-key {
-      color: var(--text-muted);
-      font-weight: 500;
-    }
+    .ledger-key { color: var(--text-muted); font-weight: 500; }
 
     .ledger-status {
       display: block;
@@ -631,10 +1053,7 @@
       color: var(--text-muted);
       margin-bottom: 0.15rem;
     }
-
-    .ledger-status.available {
-      color: var(--pink);
-    }
+    .ledger-status.available { color: var(--rose); }
 
     .ledger-val {
       color: var(--text);
@@ -642,18 +1061,18 @@
       overflow-wrap: anywhere;
     }
 
-    /* Curated Lines Section below the two panes */
+    /* Curation */
     .curation-section {
-      margin-top: 1.1rem;
+      margin-top: 1.15rem;
       padding-top: 1rem;
       border-top: 1px solid var(--border);
     }
 
     .seg-card {
-      border: 1px solid var(--border-subtle);
-      border-radius: 5px;
-      padding: 0.5rem 0.65rem;
-      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.55rem 0.7rem;
+      background: rgba(9, 10, 15, 0.6);
       display: flex;
       flex-direction: column;
       gap: 0.35rem;
@@ -661,17 +1080,17 @@
     }
 
     .seg-card.status-proof {
-      background: var(--proof-bg);
-      border-color: var(--proof-border);
+      background: var(--pink-soft);
+      border-color: var(--pink-border);
     }
 
     .seg-card.status-escalation {
-      background: var(--escalation-bg);
-      border-color: var(--escalation-border);
+      background: var(--amber-soft);
+      border-color: var(--amber-border);
     }
 
     .seg-card.status-noise {
-      opacity: 0.58;
+      opacity: 0.55;
       border-style: dashed;
     }
 
@@ -691,34 +1110,27 @@
 
     .seg-note-input {
       width: 100%;
-      padding: 0.24rem 0.45rem;
+      padding: 0.25rem 0.48rem;
       font-size: 0.75rem;
-      background: rgba(13, 15, 18, 0.75);
-      border-color: var(--border-subtle);
     }
 
     .translation-panel {
       margin-top: 0.8rem;
       padding: 0.75rem;
-      background: var(--info-bg);
-      border: 1px solid var(--info-border);
-      border-radius: 6px;
+      background: rgba(59, 130, 246, 0.1);
+      border: 1px solid rgba(96, 165, 250, 0.3);
+      border-radius: 8px;
       font-size: 0.85rem;
       white-space: pre-wrap;
       word-break: break-word;
     }
 
-    .audio-panel {
-      margin-top: 0.75rem;
-    }
+    .audio-panel { margin-top: 0.75rem; }
     .audio-panel audio { width: 100%; height: 36px; }
 
-    /* Printable Report Modal / Section */
+    /* Printable Report Modal */
     .report-modal {
       margin-top: 1.25rem;
-      background: var(--surface);
-      border: 1px solid var(--pink-border);
-      border-radius: 8px;
       padding: 1.25rem;
     }
 
@@ -726,7 +1138,7 @@
       margin-top: 0.85rem;
       background: #ffffff;
       color: #111827;
-      border-radius: 6px;
+      border-radius: 8px;
       padding: 1.5rem;
       font-size: 0.9rem;
       line-height: 1.55;
@@ -739,11 +1151,11 @@
       margin-bottom: 0.4rem;
     }
 
-    .report-paper h1 { margin-top: 0; font-size: 1.45rem; border-bottom: 2px solid #e899a8; padding-bottom: 0.4rem; }
+    .report-paper h1 { margin-top: 0; font-size: 1.45rem; border-bottom: 2px solid var(--pink); padding-bottom: 0.4rem; }
     .report-paper blockquote {
       margin: 0.6rem 0;
       padding: 0.6rem 0.85rem;
-      border-left: 3px solid #db2777;
+      border-left: 3px solid var(--pink);
       background: #fdf2f8;
       color: #1f2937;
     }
@@ -756,8 +1168,34 @@
       word-break: break-all;
     }
 
+    /* Toast Notifications */
+    .toast-stack {
+      position: fixed;
+      bottom: 1.15rem;
+      right: 1.15rem;
+      z-index: 9000;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      max-width: 340px;
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: auto;
+      padding: 0.65rem 0.9rem;
+      border-radius: 8px;
+      background: rgba(17, 19, 26, 0.94);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--pink-border);
+      color: var(--text);
+      font-size: 0.8rem;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      animation: fadeSlideIn 0.24s ease both;
+    }
+
     @media (max-width: 980px) {
-      .workbench, .inspector-two-col {
+      .hero-grid, .cap-panel, .wb-grid, .inspector-two-col {
         grid-template-columns: 1fr;
       }
       .ledger-row {
@@ -767,167 +1205,305 @@
     }
 
     @media print {
+      .ambient-bg, .noise-overlay, .cursor-dot, .cursor-ring,
+      .wb-header, .wb-grid, .disclaimer-strip, .banner, .toast-stack, .no-print {
+        display: none !important;
+      }
       body { background: #fff !important; color: #111 !important; }
-      .header-bar, .workbench, .disclaimer-strip, .banner, .no-print { display: none !important; }
-      .shell { max-width: 100%; padding: 0; }
-      .report-modal { border: 0; padding: 0; margin: 0; background: #fff; }
+      .wb-shell { max-width: 100%; padding: 0; }
+      .report-modal { border: 0; padding: 0; margin: 0; background: #fff; box-shadow: none; }
       .report-paper { padding: 0; }
     }
   </style>
 </head>
 <body>
-  <header class="header-bar">
-    <div class="header-inner">
-      <div class="brand">
-        <h1 class="brand-title">Aavaran<span class="brand-dot">.</span></h1>
-        <span class="brand-sub">Women's Safety &amp; Cyber-Evidence Workbench</span>
-      </div>
-      <div class="header-controls">
-        <button id="sampleBtn" class="btn" type="button">Load Redacted Demo Case</button>
-        <select id="targetLangSelect" aria-label="Target language" title="Auto-translates on language change">
-          <option value="en-IN">English (en-IN)</option>
-          <option value="hi-IN">Hindi (hi-IN)</option>
-          <option value="mr-IN">Marathi (mr-IN)</option>
-          <option value="ta-IN">Tamil (ta-IN)</option>
-          <option value="bn-IN">Bengali (bn-IN)</option>
-          <option value="gu-IN">Gujarati (gu-IN)</option>
-        </select>
-        <button id="openReportBtn" class="btn btn-pink" type="button" disabled>Evidence &amp; Escalation Report</button>
-        <button id="exportJsonBtn" class="btn" type="button" disabled>Export Custody JSON</button>
-        <button id="wipeBtn" class="btn btn-wipe" type="button">Wipe Session</button>
-        <a class="btn btn-exit" href="https://www.google.com" rel="noreferrer" title="Quick Exit (Esc)">Quick Exit</a>
-      </div>
-    </div>
-  </header>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="mesh-orb orb-1" data-parallax="0.025"></div>
+    <div class="mesh-orb orb-2" data-parallax="-0.02"></div>
+    <div class="mesh-orb orb-3" data-parallax="0.015"></div>
+  </div>
+  <div class="noise-overlay" aria-hidden="true"></div>
+  <div class="cursor-ring" id="cursorRing" aria-hidden="true"></div>
+  <div class="cursor-dot" id="cursorDot" aria-hidden="true"></div>
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
 
-  <main class="shell">
-    <div class="disclaimer-strip">
-      <span>Disclaimer: Aavaran is an evidence-organization and drafting aid, not legal or police advice.</span>
-      <span>Auto-translates on language change &middot; Press <kbd class="mono">Esc</kbd> outside inputs for Quick Exit</span>
-    </div>
-
-    <div id="loadingBanner" class="banner banner-loading" role="status" aria-live="polite">
-      <div style="display:flex;align-items:center;gap:0.55rem;">
-        <span class="spinner" aria-hidden="true"></span>
-        <span id="loadingText">Processing...</span>
-      </div>
-    </div>
-
-    <div id="errorBanner" class="banner banner-error" role="alert">
-      <span id="errorText"></span>
-      <button id="dismissErrorBtn" class="banner-close" type="button" aria-label="Dismiss">&times;</button>
-    </div>
-
-    <section class="panel no-print" aria-label="Incident Case Builder" style="margin-bottom:0.9rem;">
-      <div class="panel-head">
-        <h2 class="panel-title">Incident Case Builder</h2>
-        <span id="caseSpanMeta" class="hint-text num">First Seen: — &middot; Last Seen: —</span>
-      </div>
-      <div class="panel-body">
-        <div class="case-grid">
-          <label class="case-field">
-            Case ID
-            <input id="caseIdInput" class="mono" type="text" value="CASE-2026-001" />
-          </label>
-          <label class="case-field">
-            Incident Type
-            <select id="caseTypeSelect">
-              <option value="Stalking / Workplace">Stalking / Workplace</option>
-              <option value="Blackmail / Extortion">Blackmail / Extortion</option>
-              <option value="Non-Consensual Media">Non-Consensual Media</option>
-              <option value="Coercive Calls">Coercive Calls</option>
-              <option value="Doxxing / Impersonation">Doxxing / Impersonation</option>
-            </select>
-          </label>
+  <div class="app-layer">
+    <!-- =========================================
+         VIEW 1: DEDICATED LANDING VIEW
+         ========================================= -->
+    <section id="landingView" class="view-section active" aria-label="Aavaran Overview">
+      <nav class="landing-nav">
+        <a href="#" class="wordmark" style="font-size:1.55rem;" aria-label="Aavaran Home">
+          Aavaran<span class="wordmark-dot">.</span>
+        </a>
+        <div class="row-wrap">
+          <button id="navLaunchBtn" class="btn btn-pink magnetic-btn" type="button">Launch Workbench</button>
+          <a class="btn btn-exit" href="https://www.google.com" rel="noreferrer" title="Quick Exit (Esc)">Quick Exit</a>
         </div>
-        <div id="readinessList" class="readiness-list"></div>
+      </nav>
+
+      <div class="landing-container">
+        <div class="hero-grid">
+          <div class="stagger-1">
+            <div class="eyebrow">Women's Safety &amp; Cyber-Evidence Workbench</div>
+            <h1 class="hero-title">
+              Preserve proof.<br />
+              Redact identity.<br />
+              <span class="serif-italic">Reclaim control.</span>
+            </h1>
+            <p class="hero-copy">
+              Aavaran turns scattered WhatsApp screenshots, coercive voice notes, and abusive DMs into a tamper-evident custody log with SHA-256 hashes, PII redaction, and localized escalation reports—all in browser memory.
+            </p>
+            <div class="hero-actions">
+              <button id="heroLaunchBtn" class="btn btn-pink btn-lg magnetic-btn" type="button">Launch Workbench</button>
+              <button id="heroDemoBtn" class="btn btn-lg magnetic-btn" type="button">Load Redacted Demo Case</button>
+            </div>
+          </div>
+
+          <div class="glass-panel hero-preview-card stagger-2">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.85rem;">
+              <span class="serif" style="font-size:1.15rem;">message-screenshot.png</span>
+              <span class="pill pill-pink num">4 flagged proof</span>
+            </div>
+            <div class="hero-preview-row">
+              <span style="color:var(--text-muted);">File identity</span>
+              <span class="mono" style="font-size:0.74rem;">22beb322ff5d...f6906d1</span>
+            </div>
+            <div class="hero-preview-row">
+              <span style="color:var(--text-muted);">Threat detection</span>
+              <span class="pill pill-pink">STALKING / THREAT</span>
+            </div>
+            <div class="hero-preview-row">
+              <span style="color:var(--text-muted);">Privacy copy</span>
+              <span style="color:var(--rose);">Phones, UPI &amp; @handles masked</span>
+            </div>
+            <div class="hero-preview-row">
+              <span style="color:var(--text-muted);">Sarvam AI stack</span>
+              <span>saaras:v4 &middot; Doc AI &middot; mayura:v1 &middot; bulbul:v3</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive Capability Showcase -->
+        <div class="capability-section stagger-3">
+          <div class="cap-tabs" role="tablist" aria-label="Aavaran Capabilities">
+            <button class="cap-tab active" type="button" data-cap="audio">Audio Intake</button>
+            <button class="cap-tab" type="button" data-cap="text">DM &amp; Text Logs</button>
+            <button class="cap-tab" type="button" data-cap="ocr">Screenshot OCR</button>
+            <button class="cap-tab" type="button" data-cap="translate">Multilingual &amp; Bulbul</button>
+            <button class="cap-tab" type="button" data-cap="custody">Chain of Custody</button>
+          </div>
+
+          <div id="capPanel" class="glass-panel cap-panel">
+            <div>
+              <h2 id="capTitle" class="cap-title">Voice Note &amp; Call Triage (saaras:v4)</h2>
+              <p id="capDesc" class="cap-desc">
+                Upload .wav, .webm, .mp3, or .m4a recordings—or record directly from your mic. Aavaran hashes raw audio bytes, transcribes multilingual speech, detects speaker turns, and highlights coercive or threatening lines.
+              </p>
+              <button id="capTryBtn" class="btn btn-pink btn-xs" type="button">Try in Workbench</button>
+            </div>
+            <div class="cap-meta-box">
+              <div class="mono" style="color:var(--rose);margin-bottom:0.35rem;" id="capEndpoint">POST /api/ingest-audio</div>
+              <div id="capNote" style="color:var(--text-muted);">
+                Computes SHA-256 on raw bytes before transcription. Supports Speaker A / Speaker B / Victim / Caller attribution.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Privacy & Safety Trust Strip -->
+        <div class="trust-strip stagger-4">
+          <div class="trust-item">
+            <strong>In-Memory Session Only</strong>
+            <span>No server database. Refreshing or clicking Wipe Session clears all local state immediately.</span>
+          </div>
+          <div class="trust-item">
+            <strong>SHA-256 Custody Hashes</strong>
+            <span>Original files remain untouched; working redacted copies are tracked as separate records.</span>
+          </div>
+          <div class="trust-item">
+            <strong>Discreet Quick Exit</strong>
+            <span>Top-right Quick Exit button and instant Esc shortcut redirect safely to google.com.</span>
+          </div>
+          <div class="trust-item">
+            <strong>Drafting Aid Disclaimer</strong>
+            <span>Aavaran is an evidence-organization and drafting aid, not legal or police advice.</span>
+          </div>
+        </div>
       </div>
     </section>
 
-    <div class="workbench">
-      <!-- LEFT SIDEBAR: INTAKE + CUSTODY QUEUE -->
-      <aside style="display:flex;flex-direction:column;gap:0.85rem;min-width:0;">
-        <section class="panel" aria-label="Evidence intake">
+    <!-- =========================================
+         VIEW 2: EVIDENCE WORKBENCH
+         ========================================= -->
+    <section id="workbenchView" class="view-section" aria-label="Evidence Workbench">
+      <header class="wb-header">
+        <div class="wb-header-inner">
+          <div class="wb-brand-group">
+            <button id="backToLandingBtn" class="wordmark" type="button" style="background:transparent;border:0;padding:0;font-size:1.35rem;cursor:pointer;" title="Return to Overview">
+              Aavaran<span class="wordmark-dot">.</span>
+            </button>
+            <button id="overviewPillBtn" class="btn btn-xs" type="button">Overview</button>
+          </div>
+          <div class="wb-controls">
+            <button id="wbSampleBtn" class="btn" type="button">Load Redacted Demo Case</button>
+            <div class="lang-wrap">
+              <select id="targetLangSelect" aria-label="Target language" style="border:0;background:transparent;padding:0.25rem 0.35rem;">
+                <option value="en-IN">English (en-IN)</option>
+                <option value="hi-IN">Hindi (hi-IN)</option>
+                <option value="mr-IN">Marathi (mr-IN)</option>
+                <option value="ta-IN">Tamil (ta-IN)</option>
+                <option value="bn-IN">Bengali (bn-IN)</option>
+                <option value="gu-IN">Gujarati (gu-IN)</option>
+              </select>
+              <span class="lang-auto-tag">Auto-translates</span>
+            </div>
+            <button id="openReportBtn" class="btn btn-pink magnetic-btn" type="button" disabled>Evidence &amp; Escalation Report</button>
+            <button id="exportJsonBtn" class="btn" type="button" disabled>Export Custody JSON</button>
+            <button id="wipeBtn" class="btn btn-wipe" type="button">Wipe Session</button>
+            <a class="btn btn-exit" href="https://www.google.com" rel="noreferrer" title="Quick Exit (Esc)">Quick Exit</a>
+          </div>
+        </div>
+      </header>
+
+      <main class="wb-shell">
+        <div class="disclaimer-strip">
+          <span>Disclaimer: Aavaran is an evidence-organization and drafting aid, not legal or police advice.</span>
+          <span>Auto-translates on language change &middot; Press <kbd class="mono">Esc</kbd> outside inputs for Quick Exit</span>
+        </div>
+
+        <div id="loadingBanner" class="banner banner-loading" role="status" aria-live="polite">
+          <div style="display:flex;align-items:center;gap:0.6rem;width:100%;">
+            <span class="spinner" aria-hidden="true"></span>
+            <span id="loadingText">Processing...</span>
+          </div>
+        </div>
+
+        <div id="errorBanner" class="banner banner-error" role="alert">
+          <span id="errorText"></span>
+          <button id="dismissErrorBtn" class="banner-close" type="button" aria-label="Dismiss">&times;</button>
+        </div>
+
+        <!-- Incident Case Builder -->
+        <section class="glass-panel no-print" aria-label="Incident Case Builder" style="margin-bottom:0.95rem;">
           <div class="panel-head">
-            <h2 class="panel-title">Intake</h2>
-            <select id="tagSelect" aria-label="Default incident tag" style="padding:0.2rem 0.45rem;font-size:0.74rem;">
-              <option value="Harassment">Harassment</option>
-              <option value="Voicemail">Voicemail</option>
-              <option value="Coercive Call">Coercive Call</option>
-              <option value="Threatening Note">Threatening Note</option>
-            </select>
+            <h2 class="panel-title">Incident Case Builder</h2>
+            <span id="caseSpanMeta" class="hint-text num">First Seen: — &middot; Last Seen: —</span>
           </div>
           <div class="panel-body">
-            <div class="tabs" role="tablist">
-              <button id="tabAudioBtn" class="tab-btn active" type="button" role="tab">Audio</button>
-              <button id="tabTextBtn" class="tab-btn" type="button" role="tab">Text / DM</button>
-              <button id="tabImageBtn" class="tab-btn" type="button" role="tab">Screenshot</button>
+            <div class="case-grid">
+              <label class="case-field">
+                Case ID
+                <input id="caseIdInput" class="mono" type="text" value="CASE-2026-001" />
+              </label>
+              <label class="case-field">
+                Incident Type
+                <select id="caseTypeSelect">
+                  <option value="Stalking / Workplace">Stalking / Workplace</option>
+                  <option value="Blackmail / Extortion">Blackmail / Extortion</option>
+                  <option value="Non-Consensual Media">Non-Consensual Media</option>
+                  <option value="Coercive Calls">Coercive Calls</option>
+                  <option value="Doxxing / Impersonation">Doxxing / Impersonation</option>
+                </select>
+              </label>
             </div>
+            <div id="readinessList" class="readiness-list"></div>
+          </div>
+        </section>
 
-            <div id="audioPanel" class="tab-panel active">
-              <div class="intake-stack">
-                <p class="hint-text">.wav, .webm, .mp3, .m4a (Sarvam saaras:v4 + SHA-256).</p>
-                <input id="fileInput" type="file" accept=".wav,.webm,.mp3,.m4a,audio/*" />
-                <div class="row-wrap">
-                  <button id="uploadBtn" class="btn btn-pink" type="button" style="flex:1;">Transcribe</button>
-                  <button id="recBtn" class="btn" type="button" style="flex:1;">Record Mic</button>
+        <div class="wb-grid">
+          <!-- LEFT: INTAKE STUDIO + CUSTODY QUEUE -->
+          <aside style="display:flex;flex-direction:column;gap:0.9rem;min-width:0;">
+            <section class="glass-panel" aria-label="Intake Studio">
+              <div class="panel-head">
+                <h2 class="panel-title">Intake Studio</h2>
+                <select id="tagSelect" aria-label="Incident category" style="padding:0.2rem 0.45rem;font-size:0.74rem;">
+                  <option value="Harassment">Harassment</option>
+                  <option value="Voicemail">Voicemail</option>
+                  <option value="Coercive Call">Coercive Call</option>
+                  <option value="Threatening Note">Threatening Note</option>
+                </select>
+              </div>
+              <div class="panel-body">
+                <div class="seg-tabs" role="tablist">
+                  <div class="seg-tab-indicator" id="segTabIndicator"></div>
+                  <button id="tabAudioBtn" class="seg-tab-btn active" type="button" role="tab" aria-selected="true">Audio</button>
+                  <button id="tabTextBtn" class="seg-tab-btn" type="button" role="tab" aria-selected="false">Text / DM</button>
+                  <button id="tabImageBtn" class="seg-tab-btn" type="button" role="tab" aria-selected="false">Screenshot</button>
+                </div>
+
+                <div id="audioPanel" class="tab-panel active">
+                  <div class="intake-stack">
+                    <p class="hint-text">.wav, .webm, .mp3, .m4a (Sarvam saaras:v4 + SHA-256).</p>
+                    <input id="fileInput" type="file" accept=".wav,.webm,.mp3,.m4a,audio/*" aria-label="Choose audio file" />
+                    <div class="row-wrap">
+                      <button id="uploadBtn" class="btn btn-pink" type="button" style="flex:1;">Transcribe</button>
+                      <button id="recBtn" class="btn" type="button" style="flex:1;">Record Mic</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="textPanel" class="tab-panel">
+                  <div class="intake-stack">
+                    <p class="hint-text">Paste chat logs/DMs or load a .txt file.</p>
+                    <textarea id="textInput" placeholder="Paste message or chat log..."></textarea>
+                    <input id="txtFileInput" type="file" accept=".txt,text/plain" aria-label="Choose text file" />
+                    <button id="ingestTextBtn" class="btn btn-pink" type="button">Log Text Evidence</button>
+                  </div>
+                </div>
+
+                <div id="imagePanel" class="tab-panel">
+                  <div class="intake-stack">
+                    <p class="hint-text">WhatsApp/DM screenshot (.png, .jpg, .webp) via Sarvam OCR.</p>
+                    <input id="imgFileInput" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" aria-label="Choose screenshot image" />
+                    <button id="ingestImageBtn" class="btn btn-pink" type="button">Extract &amp; Log</button>
+                  </div>
                 </div>
               </div>
-            </div>
+            </section>
 
-            <div id="textPanel" class="tab-panel">
-              <div class="intake-stack">
-                <p class="hint-text">Paste chat logs/DMs or load a .txt file.</p>
-                <textarea id="textInput" placeholder="Paste message or chat log..."></textarea>
-                <input id="txtFileInput" type="file" accept=".txt,text/plain" />
-                <button id="ingestTextBtn" class="btn btn-pink" type="button">Log Text Evidence</button>
+            <section class="glass-panel" aria-label="Custody queue">
+              <div class="panel-head">
+                <h2 class="panel-title">Custody Queue</h2>
+                <span id="queueCount" class="pill num">0 items</span>
               </div>
-            </div>
+              <div id="queueList" class="queue-list"></div>
+            </section>
+          </aside>
 
-            <div id="imagePanel" class="tab-panel">
-              <div class="intake-stack">
-                <p class="hint-text">WhatsApp/DM screenshot (.png, .jpg, .webp) via Sarvam OCR.</p>
-                <input id="imgFileInput" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" />
-                <button id="ingestImageBtn" class="btn btn-pink" type="button">Extract &amp; Log</button>
-              </div>
+          <!-- RIGHT: INSPECTOR -->
+          <section class="glass-panel" aria-label="Evidence inspector">
+            <div id="skeletonLoader" class="panel-body" style="display:none;">
+              <div class="skeleton-bar" style="width:48%;height:26px;margin-bottom:0.8rem;"></div>
+              <div class="skeleton-bar" style="width:75%;margin-bottom:1.4rem;"></div>
+              <div class="skeleton-bar" style="width:100%;height:140px;margin-bottom:0.8rem;"></div>
+              <div class="skeleton-bar" style="width:92%;"></div>
+            </div>
+            <div id="inspectorBody" class="panel-body"></div>
+          </section>
+        </div>
+
+        <!-- PRINTABLE REPORT MODAL -->
+        <section id="reportModal" class="glass-panel report-modal" style="display:none;" aria-label="Formatted Evidence and Escalation Report">
+          <div class="panel-head no-print" style="padding:0 0 0.75rem 0;">
+            <div>
+              <h2 class="panel-title" style="color:var(--rose);">Evidence &amp; Escalation Report</h2>
+              <span id="reportMetaInfo" class="hint-text"></span>
+            </div>
+            <div class="row-wrap">
+              <button id="printReportBtn" class="btn btn-pink btn-xs" type="button">Print / Save as PDF</button>
+              <button id="downloadHtmlReportBtn" class="btn btn-xs" type="button">Download HTML Report</button>
+              <button id="closeReportBtn" class="btn btn-xs" type="button">Close</button>
             </div>
           </div>
+          <div id="reportPaper" class="report-paper"></div>
         </section>
-
-        <section class="panel" aria-label="Custody queue">
-          <div class="panel-head">
-            <h2 class="panel-title">Custody Queue</h2>
-            <span id="queueCount" class="pill num">0 items</span>
-          </div>
-          <div id="queueList" class="queue-list"></div>
-        </section>
-      </aside>
-
-      <!-- RIGHT WORKSPACE: EDITORIAL EVIDENCE INSPECTOR -->
-      <section class="panel" aria-label="Evidence inspector">
-        <div id="inspectorBody" class="panel-body"></div>
-      </section>
-    </div>
-
-    <!-- HUMAN-READABLE PRINTABLE REPORT VIEW -->
-    <section id="reportModal" class="report-modal" style="display:none;" aria-label="Formatted Evidence and Escalation Report">
-      <div class="panel-head no-print" style="padding:0 0 0.75rem 0;">
-        <div>
-          <h2 class="panel-title" style="color:var(--pink);">Evidence &amp; Escalation Report</h2>
-          <span id="reportMetaInfo" class="hint-text"></span>
-        </div>
-        <div class="row-wrap">
-          <button id="printReportBtn" class="btn btn-pink btn-xs" type="button">Print / Save as PDF</button>
-          <button id="downloadHtmlReportBtn" class="btn btn-xs" type="button">Download HTML Report</button>
-          <button id="closeReportBtn" class="btn btn-xs" type="button">Close</button>
-        </div>
-      </div>
-      <div id="reportPaper" class="report-paper"></div>
+      </main>
     </section>
-  </main>
+  </div>
 
   <script>
-    const API_BASE = (window.AAVARAN_API_BASE || "http://localhost:8000").replace(/\/+$/, "");
+    const API_BASE = (window.AAVARAN_API_BASE || "https://aavaran-api-61tk.onrender.com").replace(/\/+$/, "");
     const INGEST_AUDIO_URL = `${API_BASE}/api/ingest-audio`;
     const INGEST_TEXT_URL = `${API_BASE}/api/ingest-text`;
     const INGEST_IMAGE_URL = `${API_BASE}/api/ingest-image`;
@@ -936,9 +1512,19 @@
     const REPORT_URL = `${API_BASE}/api/report`;
     const HEALTH_URL = `${API_BASE}/api/health`;
 
+    const landingView = document.getElementById("landingView");
+    const workbenchView = document.getElementById("workbenchView");
+    const navLaunchBtn = document.getElementById("navLaunchBtn");
+    const heroLaunchBtn = document.getElementById("heroLaunchBtn");
+    const heroDemoBtn = document.getElementById("heroDemoBtn");
+    const capTryBtn = document.getElementById("capTryBtn");
+    const backToLandingBtn = document.getElementById("backToLandingBtn");
+    const overviewPillBtn = document.getElementById("overviewPillBtn");
+
     const tabAudioBtn = document.getElementById("tabAudioBtn");
     const tabTextBtn = document.getElementById("tabTextBtn");
     const tabImageBtn = document.getElementById("tabImageBtn");
+    const segTabIndicator = document.getElementById("segTabIndicator");
     const audioPanel = document.getElementById("audioPanel");
     const textPanel = document.getElementById("textPanel");
     const imagePanel = document.getElementById("imagePanel");
@@ -950,7 +1536,7 @@
     const tagSelect = document.getElementById("tagSelect");
     const targetLangSelect = document.getElementById("targetLangSelect");
 
-    const sampleBtn = document.getElementById("sampleBtn");
+    const wbSampleBtn = document.getElementById("wbSampleBtn");
     const openReportBtn = document.getElementById("openReportBtn");
     const exportJsonBtn = document.getElementById("exportJsonBtn");
     const wipeBtn = document.getElementById("wipeBtn");
@@ -966,6 +1552,7 @@
     const queueCountEl = document.getElementById("queueCount");
     const queueListEl = document.getElementById("queueList");
     const inspectorBodyEl = document.getElementById("inspectorBody");
+    const skeletonLoader = document.getElementById("skeletonLoader");
 
     const reportModal = document.getElementById("reportModal");
     const reportPaper = document.getElementById("reportPaper");
@@ -979,6 +1566,7 @@
     const errorBanner = document.getElementById("errorBanner");
     const errorText = document.getElementById("errorText");
     const dismissErrorBtn = document.getElementById("dismissErrorBtn");
+    const toastStack = document.getElementById("toastStack");
 
     const SPEAKER_CYCLE = ["Speaker A", "Speaker B", "Victim", "Caller"];
     const TAG_OPTIONS = ["Harassment", "Threatening Note", "Coercive Call", "Voicemail"];
@@ -992,7 +1580,139 @@
     let lastReportHtml = "";
     let lastReportLang = "en-IN";
 
+    /* =========================================
+       CUSTOM CURSOR & PARALLAX (REDUCED-MOTION SAFE)
+       ========================================= */
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const isFinePointer = window.matchMedia("(pointer: fine)").matches;
+
+    if (!prefersReducedMotion && isFinePointer) {
+      const dot = document.getElementById("cursorDot");
+      const ring = document.getElementById("cursorRing");
+      document.body.classList.add("custom-cursor-active");
+
+      let mouseX = -100, mouseY = -100;
+      let ringX = -100, ringY = -100;
+
+      document.addEventListener("mousemove", (e) => {
+        mouseX = e.clientX;
+        mouseY = e.clientY;
+        dot.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0)`;
+
+        const nx = (mouseX / window.innerWidth - 0.5) * 40;
+        const ny = (mouseY / window.innerHeight - 0.5) * 40;
+        document.querySelectorAll("[data-parallax]").forEach((orb) => {
+          const factor = Number(orb.getAttribute("data-parallax")) * 25;
+          orb.style.transform = `translate3d(${nx * factor}px, ${ny * factor}px, 0)`;
+        });
+      });
+
+      document.addEventListener("mouseover", (e) => {
+        const interactive = e.target.closest("a, button, .queue-item, .cap-tab");
+        ring.classList.toggle("hovering", Boolean(interactive));
+        const nativeZone = e.target.closest("input, textarea, select, .report-modal");
+        dot.classList.toggle("cursor-hidden", Boolean(nativeZone));
+        ring.classList.toggle("cursor-hidden", Boolean(nativeZone));
+      });
+
+      document.querySelectorAll(".magnetic-btn").forEach((btn) => {
+        btn.addEventListener("mousemove", (e) => {
+          const rect = btn.getBoundingClientRect();
+          const dx = (e.clientX - (rect.left + rect.width / 2)) * 0.14;
+          const dy = (e.clientY - (rect.top + rect.height / 2)) * 0.14;
+          btn.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+        });
+        btn.addEventListener("mouseleave", () => {
+          btn.style.transform = "";
+        });
+      });
+
+      function animateRing() {
+        ringX += (mouseX - ringX) * 0.18;
+        ringY += (mouseY - ringY) * 0.18;
+        ring.style.transform = `translate3d(${ringX}px, ${ringY}px, 0)`;
+        requestAnimationFrame(animateRing);
+      }
+      requestAnimationFrame(animateRing);
+    }
+
+    /* =========================================
+       CAPABILITY SHOWCASE & VIEW ROUTING
+       ========================================= */
+    const CAPABILITIES = {
+      audio: {
+        title: "Voice Note & Call Triage (saaras:v4)",
+        desc: "Upload .wav, .webm, .mp3, or .m4a recordings—or record directly from your mic. Aavaran hashes raw audio bytes, transcribes multilingual speech, detects speaker turns, and highlights coercive or threatening lines.",
+        endpoint: "POST /api/ingest-audio",
+        note: "Computes SHA-256 on raw bytes before transcription. Supports Speaker A / Speaker B / Victim / Caller attribution."
+      },
+      text: {
+        title: "DM & Chat Log Triage",
+        desc: "Paste abusive chat threads or upload .txt exports. Lines are automatically segmented into Stalking/Threat, Harassment, Boundary/Escalation, or Neutral Context with optional reviewer notes.",
+        endpoint: "POST /api/ingest-text",
+        note: "Deduplicates identical logs by SHA-256 hash and lets you curate any line's status in one click."
+      },
+      ocr: {
+        title: "Screenshot OCR & Noise Filtering (Document AI)",
+        desc: "Upload WhatsApp or social DM screenshots (.png, .jpg, .webp). Aavaran filters out status-bar chrome (4G, LTE, timestamps, ✓✓) behind a Raw OCR toggle so only meaningful lines stay front and center.",
+        endpoint: "POST /api/ingest-image",
+        note: "Original screenshot bytes are hashed first and never altered; diagnostics surface cleanly if OCR rejects a file."
+      },
+      translate: {
+        title: "Multilingual Translation & Spoken Recaps",
+        desc: "Switch Target Language (en-IN, hi-IN, mr-IN, ta-IN, bn-IN, gu-IN) to auto-translate cards via Sarvam Translate (mayura:v1) and generate spoken audio recaps with Bulbul TTS (bulbul:v3).",
+        endpoint: "POST /api/translate · /api/briefing-audio",
+        note: "Entire printable Evidence & Escalation Reports can also be localized into the selected target language."
+      },
+      custody: {
+        title: "Chain-of-Custody & Safe Share Redaction",
+        desc: "Create a redacted working copy that masks 10-digit phone numbers, UPI IDs, emails, and @handles while keeping the original SHA-256 custody record intact.",
+        endpoint: "POST /api/report · Custody JSON",
+        note: "Two-tier export: unredacted Custody JSON for personal backup, and printable HTML/PDF Safe Share Reports."
+      }
+    };
+
+    document.querySelectorAll(".cap-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".cap-tab").forEach((t) => t.classList.remove("active"));
+        tab.classList.add("active");
+        const info = CAPABILITIES[tab.getAttribute("data-cap")];
+        if (!info) return;
+        document.getElementById("capTitle").textContent = info.title;
+        document.getElementById("capDesc").textContent = info.desc;
+        document.getElementById("capEndpoint").textContent = info.endpoint;
+        document.getElementById("capNote").textContent = info.note;
+      });
+    });
+
+    function showView(viewName) {
+      const isWorkbench = viewName === "workbench";
+      landingView.classList.toggle("active", !isWorkbench);
+      workbenchView.classList.toggle("active", isWorkbench);
+      window.scrollTo({ top: 0, behavior: prefersReducedMotion ? "auto" : "smooth" });
+    }
+
+    navLaunchBtn.addEventListener("click", () => showView("workbench"));
+    heroLaunchBtn.addEventListener("click", () => showView("workbench"));
+    capTryBtn.addEventListener("click", () => showView("workbench"));
+    backToLandingBtn.addEventListener("click", () => showView("landing"));
+    overviewPillBtn.addEventListener("click", () => showView("landing"));
+    heroDemoBtn.addEventListener("click", () => {
+      showView("workbench");
+      loadRedactedDemoCase();
+    });
+
+    function showToast(msg) {
+      const el = document.createElement("div");
+      el.className = "toast";
+      el.textContent = msg;
+      toastStack.appendChild(el);
+      setTimeout(() => el.remove(), 3400);
+    }
+
     function switchTab(mode) {
+      const map = { audio: 0, text: 1, image: 2 };
+      segTabIndicator.style.transform = `translateX(${map[mode] * 100}%)`;
       [
         { key: "audio", btn: tabAudioBtn, panel: audioPanel },
         { key: "text", btn: tabTextBtn, panel: textPanel },
@@ -1000,6 +1720,7 @@
       ].forEach(({ key, btn, panel }) => {
         const active = key === mode;
         btn.classList.toggle("active", active);
+        btn.setAttribute("aria-selected", String(active));
         panel.classList.toggle("active", active);
       });
     }
@@ -1011,8 +1732,14 @@
     function showLoading(msg) {
       loadingText.textContent = msg;
       loadingBanner.classList.add("visible");
+      skeletonLoader.style.display = "block";
+      inspectorBodyEl.style.display = "none";
     }
-    function hideLoading() { loadingBanner.classList.remove("visible"); }
+    function hideLoading() {
+      loadingBanner.classList.remove("visible");
+      skeletonLoader.style.display = "none";
+      inspectorBodyEl.style.display = "block";
+    }
     function showError(msg) {
       errorText.textContent = msg;
       errorBanner.classList.add("visible");
@@ -1094,7 +1821,7 @@
         if (existing) {
           selectedId = existing.manifest_id;
           renderWorkbench();
-          showError(`Duplicate SHA-256 detected (${sha.slice(0, 12)}...). Focused existing record ${existing.manifest_id}.`);
+          showToast(`Duplicate SHA-256 focused existing item ${existing.manifest_id}.`);
           return;
         }
       }
@@ -1126,6 +1853,7 @@
       sessionEntries.unshift(entry);
       selectedId = entry.manifest_id;
       renderWorkbench();
+      showToast(`Logged ${entry.filename} (${entry.manifest_id})`);
     }
 
     function renderCaseReadiness() {
@@ -1150,7 +1878,7 @@
         { ok: hasRedacted, label: "Redacted working copy created" }
       ];
       readinessListEl.innerHTML = checks
-        .map((c) => `<span class="readiness-item ${c.ok ? "ok" : ""}">${c.ok ? "✓" : "○"} ${escapeHtml(c.label)}</span>`)
+        .map((c) => `<span class="readiness-pill ${c.ok ? "ok" : ""}">${c.ok ? "✓" : "○"} ${escapeHtml(c.label)}</span>`)
         .join("");
     }
 
@@ -1162,7 +1890,7 @@
 
       if (count === 0) {
         queueListEl.innerHTML = `
-          <div style="padding:1.1rem 0.9rem;color:var(--text-muted);font-size:0.8rem;">
+          <div style="padding:1.1rem 0.95rem;color:var(--text-muted);font-size:0.8rem;">
             No custody items yet. Upload evidence or click <strong>Load Redacted Demo Case</strong>.
           </div>
         `;
@@ -1305,7 +2033,7 @@
                   <div class="seg-text">${escapeHtml(maskText(seg.text))}</div>
                   <div class="row-wrap" style="flex-shrink:0;">
                     ${speakerBtn}
-                    <select class="seg-status-select" data-idx="${realIdx}" style="padding:0.16rem 0.4rem;font-size:0.72rem;">
+                    <select class="seg-status-select" data-idx="${realIdx}" aria-label="Line classification" style="padding:0.18rem 0.42rem;font-size:0.72rem;">
                       <option value="proof" ${seg.status === "proof" ? "selected" : ""}>Flagged Proof</option>
                       <option value="context" ${seg.status === "context" ? "selected" : ""}>Context</option>
                       <option value="noise" ${seg.status === "noise" ? "selected" : ""}>Ignored Noise</option>
@@ -1318,6 +2046,7 @@
                   data-idx="${realIdx}"
                   value="${escapeHtml(seg.note || "")}"
                   placeholder="Add reviewer note (optional)..."
+                  aria-label="Reviewer note"
                 />
               </div>
             `;
@@ -1350,7 +2079,6 @@
         </div>
 
         <div class="inspector-two-col">
-          <!-- LEFT PANE: PREVIEW & WORKING COPY -->
           <div>
             <div class="preview-box">
               <div class="preview-topbar">
@@ -1375,7 +2103,6 @@
             </button>
           </div>
 
-          <!-- RIGHT PANE: INTEGRITY AND AUTHENTICITY SIGNALS LEDGER -->
           <div class="ledger-box">
             <div class="ledger-head">
               <span><span style="color:var(--pink);margin-right:0.4rem;">&bull;</span>Integrity and authenticity signals</span>
@@ -1415,12 +2142,14 @@
         sessionEntries = sessionEntries.filter((e) => e.manifest_id !== entry.manifest_id);
         selectedId = sessionEntries[0] ? sessionEntries[0].manifest_id : null;
         renderWorkbench();
+        showToast(`Deleted ${entry.filename}`);
       });
 
       document.getElementById("createRedactedBtn").addEventListener("click", () => {
         if (!entry.redacted_copy_created) {
           entry.redacted_copy_created = true;
           entry.view_redacted = true;
+          showToast("Redacted working copy created.");
         } else {
           entry.view_redacted = !entry.view_redacted;
         }
@@ -1513,6 +2242,7 @@
       try {
         await translateEntry(entry, targetLang);
         renderInspector();
+        showToast(`Translated to ${targetLang}`);
       } catch (err) {
         showError(`Translation failed: ${err.message || "Unknown error"}`);
         btn.disabled = false;
@@ -1529,6 +2259,7 @@
       try {
         for (const entry of toUpdate) await translateEntry(entry, targetLang);
         renderInspector();
+        showToast(`Auto-translated ${toUpdate.length} item(s) to ${targetLang}`);
       } catch (err) {
         showError(`Auto-translation failed: ${err.message || "Unknown error"}`);
       } finally {
@@ -1564,6 +2295,7 @@
         entry.briefing_audio_src = `data:${data.mime_type || "audio/mpeg"};base64,${data.audio_base64}`;
         entry.briefing_language = targetLang;
         renderInspector();
+        showToast(`Spoken recap ready (${targetLang})`);
       } catch (err) {
         showError(`Spoken recap failed: ${err.message || "Unknown error"}`);
         btn.disabled = false;
@@ -1710,7 +2442,7 @@
       }
     });
 
-    sampleBtn.addEventListener("click", () => {
+    function loadRedactedDemoCase() {
       hideError();
       caseIdInput.value = "CASE-2026-DEMO";
       caseTypeSelect.value = "Stalking / Workplace";
@@ -1759,7 +2491,9 @@
         "audio",
         "voicemail-clip.wav"
       );
-    });
+    }
+
+    wbSampleBtn.addEventListener("click", loadRedactedDemoCase);
 
     wipeBtn.addEventListener("click", () => {
       if (sessionEntries.length > 0 && !confirm("Wipe all evidence items from this local browser session?")) return;
@@ -1775,6 +2509,7 @@
       hideError();
       hideLoading();
       renderWorkbench();
+      showToast("Session wiped.");
     });
 
     document.addEventListener("keydown", (e) => {
@@ -1817,6 +2552,7 @@
         JSON.stringify(payload, null, 2),
         "application/json"
       );
+      showToast("Custody JSON exported.");
     });
 
     function markdownToHtml(md) {
@@ -1885,11 +2621,11 @@
         const data = await res.json();
         lastReportLang = data.language_code || targetLang;
         const bodyHtml = markdownToHtml(data.report_markdown || "");
-        lastReportHtml = `<!doctype html><html lang="en"><head><meta charset="UTF-8"><title>Aavaran Report - ${escapeHtml(caseIdInput.value)}</title><style>body{font-family:Georgia,serif;max-width:820px;margin:2rem auto;padding:0 1.25rem;color:#111827;line-height:1.55}h1{border-bottom:2px solid #e899a8;padding-bottom:.4rem}blockquote{border-left:3px solid #db2777;background:#fdf2f8;padding:.6rem .9rem;margin:.7rem 0}code{font-family:monospace;background:#f3f4f6;padding:.1rem .3rem}</style></head><body>${bodyHtml}</body></html>`;
+        lastReportHtml = `<!doctype html><html lang="en"><head><meta charset="UTF-8"><title>Aavaran Report - ${escapeHtml(caseIdInput.value)}</title><style>body{font-family:Georgia,serif;max-width:820px;margin:2rem auto;padding:0 1.25rem;color:#111827;line-height:1.55}h1{border-bottom:2px solid #ec4899;padding-bottom:.4rem}blockquote{border-left:3px solid #ec4899;background:#fdf2f8;padding:.6rem .9rem;margin:.7rem 0}code{font-family:monospace;background:#f3f4f6;padding:.1rem .3rem}</style></head><body>${bodyHtml}</body></html>`;
         reportPaper.innerHTML = bodyHtml;
         reportMetaInfo.textContent = `Language: ${lastReportLang} · PII Redaction: ${anyRedacted ? "Enabled" : "Custody Copy"}`;
         reportModal.style.display = "block";
-        reportModal.scrollIntoView({ behavior: "smooth" });
+        reportModal.scrollIntoView({ behavior: prefersReducedMotion ? "auto" : "smooth" });
         if (data.translation_fallback && data.warning) showError(data.warning);
       } catch (err) {
         showError(`Report generation failed: ${err.message || "Unknown error"}`);
@@ -1906,6 +2642,7 @@
         lastReportHtml,
         "text/html;charset=utf-8"
       );
+      showToast("HTML report downloaded.");
     });
     closeReportBtn.addEventListener("click", () => {
       reportModal.style.display = "none";
@@ -1916,7 +2653,7 @@
         const res = await fetch(HEALTH_URL);
         if (!res.ok) throw new Error("Unhealthy");
       } catch {
-        showError(`Backend not detected at ${API_BASE}. Start uvicorn or update API_BASE before ingesting live evidence.`);
+        showError(`Backend not detected at ${API_BASE}. Demo mode still works offline.`);
       }
     }
 
